@@ -19,9 +19,15 @@ const DENOM = E.DENOM || 'uneorinth', PREFIX = E.PREFIX || 'cosmos';
 const DECIMALS = +(E.DECIMALS || 18), TOKEN = E.TOKEN_NAME || 'NEORINTH';
 const GAS = 250000, GAS_PRICE = parseFloat(E.GAS_PRICE || '0.025');
 const FEE = { amount: [{ denom: DENOM, amount: String(Math.ceil(GAS * GAS_PRICE)) }], gas: String(GAS) };
-const MAXD = +(E.MAX_DAILY || 50), MAXLV = +(E.MAX_REWARD_LV || 10);
-const PER_LV = BigInt(E.REWARD_PER_LV || '50000000000000000');   // 0,05 Token pro Levelstufe (18 Nachkommastellen)
-const BOSS = BigInt(E.BOSS_REWARD || '500000000000000000');      // 0,5 Token für den ersten Sieg über den Grottenwächter
+const MAXD = +(E.MAX_DAILY || 100);                        // Auszahlungen pro Tag (alle Spieler zusammen)
+// Spielwährung: 1 Münze im Spiel = 0,001 NEORINTH
+const COIN = 10n ** BigInt(DECIMALS - 3);
+const MIN_W = +(E.MIN_WITHDRAW || 100);                    // 0,1 NEORINTH
+const MAX_W_DAY = +(E.MAX_WITHDRAW_DAY || 2000);           // 2 NEORINTH pro Wallet und Tag
+const EARN_CAP = +(E.EARN_CAP_DAY || 1000);                // 1 NEORINTH Monster-Beute pro Wallet und Tag
+const DEP_IGNORE = new Set((E.DEPOSIT_IGNORE || '').split(',').map(s => s.trim()).filter(Boolean));
+// Echtes Geld nur mit dauerhaftem Speicher – sonst wären Guthaben nach einem Neustart weg
+const ECON = !!E.MNEMONIC && (!!E.DATA_FILE || E.ECONOMY_TEST === '1');
 const FILE = E.DATA_FILE || path.join(DIR, 'data.json');
 const TEST_LOGIN = E.INSECURE_TEST_LOGIN === '1' && !E.RENDER;     // nur für lokale Tests, auf Render immer aus
 if (TEST_LOGIN) console.warn('!!! INSECURE_TEST_LOGIN aktiv – nur lokal verwenden !!!');
@@ -29,7 +35,8 @@ if (TEST_LOGIN) console.warn('!!! INSECURE_TEST_LOGIN aktiv – nur lokal verwen
 // ---------------- Speicher ----------------
 let db = { acc: {}, day: { d: '', n: 0 } };
 try { db = JSON.parse(fs.readFileSync(FILE, 'utf8')); } catch { /* neuer Start */ }
-db.acc = db.acc || {}; db.day = db.day || { d: '', n: 0 };
+db.acc = db.acc || {}; db.day = db.day || { d: '', n: 0 }; db.pend = db.pend || {}; db.seen = db.seen || [];
+for (const a of Object.values(db.acc)) if (!a.v2) { a.gold = 0; delete a.paid; a.v2 = 1; a.hist = []; }   // Umstellung auf NEORINTH-Guthaben
 let dirty = false;
 function save() {
   if (!dirty) return; dirty = false;
@@ -43,11 +50,8 @@ for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => { save(); process
 const engine = new S.Engine({
   accounts: () => Object.values(db.acc),
   log: e => console.error(e),
-  onEvent: (k, p) => {
-    if (!p || p.acc.guest) return;
-    dirty = true;
-    if (k === 'level' || k === 'boss') queueRewards(p.id);
-  },
+  earnCap: p => p.acc.guest ? Infinity : EARN_CAP,
+  onEvent: (k, p) => { if (p && !p.acc.guest) dirty = true; },
 });
 
 // ---------------- Keplr-Login (ADR-36) ----------------
@@ -75,15 +79,18 @@ setInterval(() => {
 function newSession(addr) {
   const token = crypto.randomBytes(24).toString('hex');
   sessions.set(token, { addr, exp: Date.now() + 12 * 3600e3 });
-  if (!db.acc[addr]) { db.acc[addr] = S.newAcc(null, false); db.acc[addr].pos.x = 9 + crypto.randomInt(7); dirty = true; }
+  if (!db.acc[addr]) {
+    const a = db.acc[addr] = S.newAcc(null, false); a.pos.x = 9 + crypto.randomInt(7); a.gold = 0; a.v2 = 1; a.hist = []; dirty = true;
+    if (db.pend[addr]) { credit(addr, BigInt(db.pend[addr]), null); delete db.pend[addr]; }
+  }
   return { token, needName: !db.acc[addr].name };
 }
 
 // ---------------- Auszahlungen (eine Warteschlange, damit die Sequenz stimmt) ----------------
 let signer = null;
 const jget = async u => { const r = await fetch(u); if (!r.ok) throw new Error(`REST ${r.status} bei ${u.replace(REST, '')}`); return r.json(); };
-async function pay(to, amount) {
-  if (!E.MNEMONIC) throw new Error('Keine Auszahlungs-Wallet konfiguriert');
+async function pay(to, amount, initOnly) {
+  if (!E.MNEMONIC) throw new Error('Keine Spiel-Wallet konfiguriert');
   if (!signer) {
     const { DirectSecp256k1HdWallet } = await import('@cosmjs/proto-signing');
     const { SigningStargateClient } = await import('@cosmjs/stargate');
@@ -91,6 +98,7 @@ async function pay(to, amount) {
     const w = await DirectSecp256k1HdWallet.fromMnemonic(E.MNEMONIC, { prefix: PREFIX });
     signer = { from: (await w.getAccounts())[0].address, client: await SigningStargateClient.offline(w), TxRaw };
   }
+  if (initOnly) return null;
   const { from, client, TxRaw } = signer;
   if (to === from) throw new Error('Du spielst mit der Belohnungs-Wallet selbst.');
   const acc = (await jget(`${REST}/cosmos/auth/v1beta1/accounts/${from}`)).account;
@@ -110,36 +118,97 @@ async function pay(to, amount) {
   }
   return { hash: b.txhash, ok };
 }
-function fmt(a) {
-  const s = a.toString().padStart(DECIMALS + 1, '0'), i = s.slice(0, -DECIMALS), f = s.slice(-DECIMALS).replace(/0+$/, '');
-  return i + (f ? ',' + f : '') + ' ' + TOKEN;
-}
-function dueRewards(acc) {
-  const r = [];
-  for (let n = 2; n <= Math.min(acc.lv, MAXLV); n++) if (!acc.paid['lv' + n] && PER_LV > 0n) r.push(['lv' + n, PER_LV * BigInt(n), 'Level ' + n]);
-  if (acc.flags.boss && !acc.paid.boss && BOSS > 0n) r.push(['boss', BOSS, 'Grottenwächter besiegt']);
-  return r;
+const fmtC = n => (n / 1000).toFixed(3).replace('.', ',') + ' ' + TOKEN;
+async function gameAddress() {
+  if (!E.MNEMONIC) return null;
+  if (!signer) { try { await pay(null, null, true); } catch (e) { console.error('Spiel-Wallet:', e.message); return null; } }
+  return signer.from;
 }
 let queue = Promise.resolve();
-function queueRewards(addr) {
-  const acc = db.acc[addr]; if (!acc || acc.guest) return;
-  for (const [k, amt, label] of dueRewards(acc)) {
-    acc.paid[k] = 1; dirty = true; save();               // vor dem Senden sichern: keine Doppel-Auszahlung
-    queue = queue.then(async () => {
-      const d = new Date().toISOString().slice(0, 10);
-      if (db.day.d !== d) db.day = { d, n: 0 };
-      let m;
-      if (db.day.n >= MAXD) { delete acc.paid[k]; m = { t: 'reward', label, err: 'Tageslimit erreicht. Beim nächsten Login wird es erneut versucht.' }; }
-      else {
-        db.day.n++;
-        try { const r = await pay(addr, amt.toString()); m = { t: 'reward', label, amount: fmt(amt), tx: r.hash, pending: !r.ok }; }
-        catch (e) { db.day.n--; delete acc.paid[k]; m = { t: 'reward', label, err: String(e.message || e).slice(0, 160) }; console.error('Auszahlung', addr, k, e.message); }
-      }
-      dirty = true; save();
-      const p = engine.P.get(addr); if (p) engine.tx(p, m);
-    });
-  }
+const today = () => new Date().toISOString().slice(0, 10);
+function wDay(acc) { if (!acc.wd || acc.wd.d !== today()) acc.wd = { d: today(), n: 0 }; return acc.wd; }
+function hist(acc, h) { acc.hist = acc.hist || []; acc.hist.push({ ...h, ts: Date.now() }); if (acc.hist.length > 20) acc.hist.shift(); }
+async function walletInfo(c) {
+  const acc = db.acc[c.id], addr = await gameAddress();
+  const reason = !acc || acc.guest ? 'Gäste haben kein Wallet-Guthaben. Verbinde deine Keplr-Wallet.'
+    : !E.MNEMONIC ? 'Die Spiel-Wallet ist noch nicht eingerichtet.'
+    : !ECON ? 'Ein- und Auszahlungen sind deaktiviert, bis der Server einen dauerhaften Speicher hat (DATA_FILE).'
+    : !addr ? 'Die Spiel-Wallet ist gerade nicht erreichbar. Versuche es später.' : null;
+  c.send({ t: 'wallet', ok: !reason, reason, addr, bal: acc ? acc.gold : 0, min: MIN_W, left: acc && !acc.guest ? Math.max(0, MAX_W_DAY - wDay(acc).n) : 0,
+    earnLeft: acc && !acc.guest ? Math.max(0, EARN_CAP - ((acc.earn && acc.earn.d === today()) ? acc.earn.n : 0)) : 0, hist: (acc && acc.hist || []).slice().reverse() });
 }
+function withdraw(c, m) {
+  const acc = db.acc[c.id], p = engine.P.get(c.id);
+  const no = text => c.send({ t: 'wtx', ok: false, err: text });
+  if (!acc || acc.guest || !p) return no('Nur mit verbundener Wallet.');
+  if (!ECON) return no('Auszahlungen sind gerade deaktiviert.');
+  if (engine.busy(p)) return no('Beende zuerst Kampf oder Handel.');
+  const n = m.n;
+  if (!Number.isInteger(n) || n < MIN_W) return no('Mindestens ' + fmtC(MIN_W) + '.');
+  if (n > acc.gold) return no('So viel Guthaben hast du nicht.');
+  const wd = wDay(acc); if (wd.n + n > MAX_W_DAY) return no('Tageslimit: heute noch ' + fmtC(Math.max(0, MAX_W_DAY - wd.n)) + '.');
+  acc.gold -= n; wd.n += n; dirty = true; save();                 // sofort abziehen und sichern
+  engine.tx(p, { t: 'me', me: engine.me(p) });
+  c.send({ t: 'toast', text: 'Auszahlung von ' + fmtC(n) + ' wird gesendet …' });
+  queue = queue.then(async () => {
+    if (db.day.d !== today()) db.day = { d: today(), n: 0 };
+    let res;
+    if (db.day.n >= MAXD) res = { ok: false, err: 'Das Tageslimit des Servers ist erreicht. Versuche es morgen.' };
+    else {
+      db.day.n++;
+      try { const r = await pay(c.id, (BigInt(n) * COIN).toString()); res = { ok: true, tx: r.hash, pending: !r.ok }; }
+      catch (e) { db.day.n--; res = { ok: false, err: String(e.message || e).slice(0, 160) }; console.error('Auszahlung', c.id, e.message); }
+    }
+    if (res.ok) hist(acc, { k: 'out', n, tx: res.tx });
+    else { acc.gold += n; wd.n -= n; }                                 // zurückbuchen
+    dirty = true; save();
+    const q = engine.P.get(c.id);
+    if (q) { engine.tx(q, { t: 'me', me: engine.me(q) }); engine.tx(q, { t: 'wtx', n, amount: fmtC(n), ...res }); }
+  });
+}
+function credit(addr, base, tx) {
+  const acc = db.acc[addr];
+  if (!acc) { db.pend[addr] = (BigInt(db.pend[addr] || '0') + base).toString(); dirty = true; return; }
+  const tot = base + BigInt(acc.dust || '0'), coins = Number(tot / COIN);
+  acc.dust = (tot % COIN).toString(); acc.gold += coins;
+  if (tx) hist(acc, { k: 'in', n: coins, tx });
+  dirty = true;
+  const p = engine.P.get(addr);
+  if (p) { engine.tx(p, { t: 'me', me: engine.me(p) }); engine.tx(p, { t: 'dlg', text: 'Einzahlung erhalten: ' + fmtC(coins) + ' sind jetzt in deinem Beutel.' }); }
+}
+// Einzahlungen: Überweisungen an die Spiel-Wallet werden dem Absender gutgeschrieben
+let polling = false;
+async function pollDeposits() {
+  if (!ECON || polling) return;
+  polling = true;
+  try { await pollOnce(); } catch (e) { console.error('Einzahlungen:', e.message); } finally { polling = false; }
+}
+async function pollOnce() {
+  const addr = await gameAddress(); if (!addr) return;
+  const q = encodeURIComponent(`transfer.recipient='${addr}'`);
+  let j = null;
+  for (const u of [`${REST}/cosmos/tx/v1beta1/txs?query=${q}&order_by=ORDER_BY_DESC&limit=50&page=1`,
+                   `${REST}/cosmos/tx/v1beta1/txs?events=${q}&order_by=ORDER_BY_DESC&pagination.limit=50`]) {
+    try { const r = await fetch(u); if (r.ok) { j = await r.json(); break; } } catch { }
+  }
+  if (!j) return console.error('Einzahlungen: REST-Abfrage fehlgeschlagen');
+  const seen = new Set(db.seen), first = !db.depInit;
+  for (const tr of j.tx_responses || []) {
+    if (seen.has(tr.txhash)) continue;
+    db.seen.push(tr.txhash); seen.add(tr.txhash); dirty = true;
+    if (first || tr.code) continue;                                  // beim ersten Start alte Überweisungen nur merken
+    for (const msg of (tr.tx && tr.tx.body && tr.tx.body.messages) || []) {
+      if (msg['@type'] !== '/cosmos.bank.v1beta1.MsgSend' || msg.to_address !== addr) continue;
+      const from = msg.from_address; if (from === addr || DEP_IGNORE.has(from)) continue;
+      const base = (msg.amount || []).filter(a => a.denom === DENOM).reduce((t, a) => t + BigInt(a.amount), 0n);
+      if (base > 0n) { credit(from, base, tr.txhash); console.log('Einzahlung', from, base.toString()); }
+    }
+  }
+  if (db.seen.length > 5000) db.seen = db.seen.slice(-5000);
+  if (first) { db.depInit = 1; dirty = true; }
+  save();
+}
+if (ECON) { setTimeout(pollDeposits, 5000); setInterval(pollDeposits, 30000); }
 
 // ---------------- HTTP ----------------
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.png': 'image/png', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.css': 'text/css' };
@@ -153,7 +222,7 @@ function body(req) {
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   try {
-    if (url.pathname === '/api/config') return json(res, 200, { chainId: CHAIN_ID, rpc: RPC, rest: REST, denom: DENOM, decimals: DECIMALS, token: TOKEN, prefix: PREFIX });
+    if (url.pathname === '/api/config') return json(res, 200, { chainId: CHAIN_ID, rpc: RPC, rest: REST, denom: DENOM, decimals: DECIMALS, token: TOKEN, prefix: PREFIX, econ: ECON });
     if (url.pathname === '/api/nonce') {
       const n = crypto.randomBytes(16).toString('hex'); nonces.set(n, Date.now() + 300e3);
       return json(res, 200, { nonce: n });
@@ -224,6 +293,8 @@ class Conn {
     if (++this.cnt > 30) return this.close();
     let m; try { m = JSON.parse(t); } catch { return; }
     if (!m || typeof m !== 'object') return;
+    if (this.id && m.t === 'wallet') return walletInfo(this);
+    if (this.id && m.t === 'withdraw') return withdraw(this, m);
     if (this.id) return engine.handle(this.id, m);
     hello(this, m);
   }
@@ -239,7 +310,6 @@ function enter(c, id, acc) {
   if (old && old !== c) { old.send({ t: 'kicked', text: 'Du hast dich an einem anderen Gerät angemeldet.' }); old.id = null; old.close(); engine.leave(id); }
   c.id = id; byId.set(id, c);
   engine.join(id, acc, m => c.send(m));
-  if (!acc.guest) queueRewards(id);
 }
 function hello(c, m) {
   if (m.t === 'hello' && m.guest) {

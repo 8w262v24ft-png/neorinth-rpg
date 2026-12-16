@@ -51,24 +51,68 @@ S.innPrice = lv => 5 + lv * 3;
 const TOWN = [
   'TTTTTTTTTTTTTTTTTTTTTTTT',
   'TRRRRRR..f......f.RRRRRT',
-  'THHHHHH,.........,HHHHHT',
-  'T..I...,,,,,,,,,,,..W..T',
+  'THH2HHH,.........,HH4HHT',
+  'T......,,,,,,,,,,,.....T',
   'T......,.........,.....T',
   'T.f....,..RRRRR..,...f.T',
-  'T......,..HHHHH..,.....T',
-  'T......,....S....,.....T',
+  'T......,..HH3HH..,.....T',
+  'T......,.........,.....T',
   'T,,,,,,,,,,,,,,,,,,,,,,T',
   'T......,._______.,.....T',
   'T..N...,.___~___.,...N.T',
   'T......,._Q_____.,.....T',
   'T......,.........,.....T',
   'TRRRR..,.........,..RRRT',
-  'THHHH..,.........,..HHHT',
+  'TH5HH..,.........,..HHHT',
   'T.f....,.........,.f...T',
   'T......,,,,,,,,,,,.....T',
   'TFFFFFF....,,.....FFFFFT',
   'T..........,,..........T',
   'TTTTTTTTTTT11TTTTTTTTTTT',
+];
+const INN = [
+  '###########',
+  '#bwwwIwwwb#',
+  '#bwcccccwb#',
+  '#wwwwwwwww#',
+  '#wtwwwwwtw#',
+  '#wwwwwwwww#',
+  '#kwwwwwwwk#',
+  '#wwwwwwwww#',
+  '#####1#####',
+];
+const SHOP = [
+  '###########',
+  '#kkwwSwwkk#',
+  '#wwcccccww#',
+  '#wwwwwwwww#',
+  '#kwwwwwwwk#',
+  '#wwwtwtwww#',
+  '#wwwwwwwww#',
+  '#kwwwwwwwk#',
+  '#####1#####',
+];
+const SMITH = [
+  '###########',
+  '#oowwWwwaa#',
+  '#wwcccccww#',
+  '#wwwwwwwww#',
+  '#kwwwwwwwk#',
+  '#wwwwwwwww#',
+  '#wwwwwwwww#',
+  '#kwwwwwwwk#',
+  '#####1#####',
+];
+const HOUSE = [
+  '###########',
+  '#bwwwwwwkC#',
+  '#bwwwwwwww#',
+  '#wwwwwwwww#',
+  '#wwwtwwwww#',
+  '#wwwwwNwww#',
+  '#wwwwwwwww#',
+  '#kwwwwwwwk#',
+  '#####1#####',
 ];
 const DUN = [
   '##############################',
@@ -138,7 +182,8 @@ function genOver() {
 S.MAPS = {
   town: {
     name: 'Elmsfeld', rows: TOWN, enc: null,
-    exits: { '1': { m: 'over', x: 6, y: 23, d: 'd' } },
+    exits: { '1': { m: 'over', x: 6, y: 23, d: 'd' }, '2': { m: 'inn', x: 5, y: 7, d: 'u' }, '3': { m: 'shop', x: 5, y: 7, d: 'u' },
+      '4': { m: 'smith', x: 5, y: 7, d: 'u' }, '5': { m: 'house', x: 5, y: 7, d: 'u' } },
     talk: {
       '3,10': 'Die Moosgrotte liegt im Nordosten. Man sagt, ein Hebel öffne ihre Tore.',
       '21,10': 'Andere Abenteurer handeln gern. Tippe im Menü auf »Spieler«, um zu handeln oder ein Duell zu fordern.',
@@ -150,6 +195,11 @@ S.MAPS = {
     exits: { 'Z': { m: 'town', x: 11, y: 17, d: 'u' }, 'Y': { m: 'dun', x: 4, y: 18, d: 'u' } },
     talk: {},
   },
+  inn: { name: 'Gasthaus »Zum Hirschen«', rows: INN, enc: null, exits: { '1': { m: 'town', x: 3, y: 3, d: 'd' } }, talk: {} },
+  shop: { name: 'Händler', rows: SHOP, enc: null, exits: { '1': { m: 'town', x: 12, y: 7, d: 'd' } }, talk: {} },
+  smith: { name: 'Schmiede', rows: SMITH, enc: null, exits: { '1': { m: 'town', x: 20, y: 3, d: 'd' } }, talk: {} },
+  house: { name: 'Wohnhaus', rows: HOUSE, enc: null, exits: { '1': { m: 'town', x: 2, y: 15, d: 'd' } },
+    talk: { '6,5': 'Mein Mann ist mit der Karawane unterwegs. Nimm dir ruhig etwas aus der Truhe, du hast es nötiger.' } },
   dun: {
     name: 'Moosgrotte', rows: DUN, enc: 'dun',
     exits: { '1': { m: 'over', x: 33, y: 5, d: 'd' } },
@@ -162,6 +212,7 @@ S.CHESTS = {
   'dun:13,2': { items: { isword: 1 } },
   'dun:24,16': { items: { key: 1 } },
   'dun:7,4': { items: { ether: 2 } },
+  'house:9,1': { items: { potion: 2 } },
 };
 S.SHOPS = { S: { name: 'Händler', items: ['potion', 'ether'] }, W: { name: 'Schmied', items: ['bsword', 'ssword', 'leather', 'chain'] } };
 S.BLOCK_START = [10, 11];
@@ -172,7 +223,7 @@ S.ENC = {
 };
 
 S.tile = (m, x, y) => { const r = S.MAPS[m] && S.MAPS[m].rows[y]; return r ? r[x] : undefined; };
-const SOLID = new Set('T~^#RHFcISWNQCL'.split(''));
+const SOLID = new Set('T~^#RHFcISWNQCLbktao'.split(''));
 S.walk = (m, x, y, f, blk) => {
   const ch = S.tile(m, x, y);
   if (ch === undefined) return false;
@@ -314,7 +365,8 @@ class Engine {
     for (const k in c.items || {}) { a.inv[k] = (a.inv[k] || 0) + c.items[k]; got.push(c.items[k] + '× ' + S.ITEMS[k].n); }
     return got.join(' und ');
   }
-  bump(p, x, y) {
+  bump(p, x, y, over) {
+    if (!over && S.tile(p.map, x, y) === 'c') { const D = S.DIRS[p.d]; return this.bump(p, x + D[0], y + D[1], true); }
     const ch = S.tile(p.map, x, y), k = x + ',' + y, a = p.acc, f = a.flags, M = S.MAPS[p.map];
     const say = text => this.tx(p, { t: 'dlg', text });
     if (ch === 'I') { p.ui = 'inn'; return this.tx(p, { t: 'inn', price: S.innPrice(a.lv) }); }
@@ -438,13 +490,13 @@ class Engine {
     let res = null;
     if (end === 'win') res = this.victory(p, B);
     else if (end === 'lose') {
-      a.gold = Math.floor(a.gold / 2); a.hp = s.mhp; a.mp = s.mmp; a.ip = 0;
-      res = { r: 'lose' };
+      const lost = Math.floor(a.gold / 10); a.gold -= lost; a.hp = s.mhp; a.mp = s.mmp; a.ip = 0;
+      res = { r: 'lose', lost };
     } else if (end === 'flee') res = { r: 'flee' };
     if (res) { p.battle = null; p.safe = 4; this.dirty(p); }
     this.tx(p, { t: 'bturn', log, en: B.en.map(e => e.hp), me: this.me(p), end: res });
     if (res) this.pbusy(p);
-    if (res && res.r === 'lose') this.changeMap(p, { m: 'town', x: 3, y: 4, d: 'd' });
+    if (res && res.r === 'lose') this.changeMap(p, { m: 'inn', x: 5, y: 5, d: 'd' });
   }
   pAct(a, s, m, en, log) {
     const alive = en.map((e, i) => i).filter(i => en[i].hp > 0);
@@ -485,6 +537,14 @@ class Engine {
       const M = S.MON[e.k]; xp += M.xp; gold += M.gold;
       if (!B.boss && this.rand() < 0.12) drops.potion = (drops.potion || 0) + 1;
     }
+    let capped = false;
+    if (this.o.earnCap) {                       // Tageslimit für NEORINTH-Beute (gegen Bots)
+      const cap = this.o.earnCap(p), d = new Date(this.now()).toISOString().slice(0, 10);
+      if (!a.earn || a.earn.d !== d) a.earn = { d, n: 0 };
+      const allow = Math.max(0, cap - a.earn.n);
+      if (gold > allow) { gold = allow; capped = true; }
+      a.earn.n += gold;
+    }
     a.xp += xp; a.gold += gold;
     for (const k in drops) a.inv[k] = (a.inv[k] || 0) + drops[k];
     const ups = [];
@@ -492,7 +552,7 @@ class Engine {
     if (ups.length) { const s = S.stats(a); a.hp = s.mhp; a.mp = s.mmp; }
     if (B.boss) { a.flags.boss = 1; this.ev('boss', p); }
     for (const lv of ups) this.ev('level', p, lv);
-    return { r: 'win', xp, gold, drops, ups, boss: !!B.boss };
+    return { r: 'win', xp, gold, drops, ups, boss: !!B.boss, capped };
   }
 
   // ---- PvP-Duell ----

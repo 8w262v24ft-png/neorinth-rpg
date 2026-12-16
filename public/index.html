@@ -57,7 +57,7 @@ button:disabled{color:#7f86b8}
 .mini{font-size:.85em;color:var(--dim)}
 .cnt{display:inline-flex;align-items:center;gap:calc(var(--u)*1)}
 .cnt b{display:inline-block;min-width:2.4em;text-align:center;font-weight:normal}
-.cnt button{width:calc(var(--u)*14);text-align:center;padding:calc(var(--u)*1) 0;border:calc(var(--u)*.5) solid #f2f4ff60}
+.cnt button{min-width:calc(var(--u)*14);text-align:center;padding:calc(var(--u)*1) 0;border:calc(var(--u)*.5) solid #f2f4ff60}
 input{font:inherit;color:var(--ink);background:#0007;border:calc(var(--u)*.5) solid #f2f4ffa0;border-radius:calc(var(--u)*2);padding:calc(var(--u)*2) calc(var(--u)*3);width:100%;user-select:text;-webkit-user-select:text}
 #modal{position:absolute;left:calc(var(--u)*10);right:calc(var(--u)*10);top:40%;text-align:center;font-size:1.1em}
 #modal .btns{display:flex;justify-content:center;gap:calc(var(--u)*6);margin-top:calc(var(--u)*4)}
@@ -127,6 +127,8 @@ cv.width = W * SC; cv.height = H * SC;
 function fit() { const w = Math.min(innerWidth, innerHeight * 9 / 16); G.style.width = w + 'px'; G.style.height = w * 16 / 9 + 'px'; G.style.setProperty('--u', (w / 180) + 'px'); }
 addEventListener('resize', fit); fit();
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmtN = n => (n / 1000).toFixed(3).replace('.', ',');
+const TOK = () => (cfg && cfg.token) || 'NEORINTH';
 const hash = (a, b, c) => { let h = (a * 374761393 + b * 668265263 + (c || 0) * 2147483647) | 0; h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 
 // ===================== Grafik (Platzhalter, später durch dein Paket ersetzbar) =====================
@@ -209,11 +211,11 @@ function roofTile(q, X, Y, m) {
 function houseTile(q, X, Y, m) {
   R(q, 0, 0, 16, 16, '#ead9b0'); R(q, 0, 0, 16, 2, '#00000040'); R(q, 0, 15, 16, 1, '#8a6a40');
   R(q, 0, 0, 1, 16, '#8a6a40'); R(q, 15, 0, 1, 16, '#8a6a40');
-  const below = S.tile(m, X, Y + 1);
-  if ('ISW'.includes(below)) {
-    R(q, 4, 3, 8, 13, '#6b4626'); R(q, 5, 4, 6, 12, '#8a5e36'); R(q, 9, 10, 1, 1, '#ffd86b');
-    const sign = { I: ['#3c64c4', 'Z'], S: ['#4a8a4a', '+'], W: ['#5a5a6a', '/'] }[below];
-    R(q, 12, 3, 4, 4, sign[0]);
+  const ch = S.tile(m, X, Y);
+  if ('2345'.includes(ch)) {
+    R(q, 4, 3, 8, 13, '#4a2e15'); R(q, 5, 4, 6, 12, '#8a5e36'); R(q, 5, 4, 6, 1, '#a8743a'); R(q, 9, 10, 1, 1, '#ffd86b');
+    const sign = { '2': '#3c64c4', '3': '#4a8a4a', '4': '#8a8a9a' }[ch];
+    if (sign) { R(q, 12, 2, 4, 5, '#4a2e15'); R(q, 12, 3, 4, 3, sign); }
   } else if (X % 2) { R(q, 4, 4, 8, 7, '#6b4626'); R(q, 5, 5, 6, 5, '#8fd0ff'); R(q, 7, 5, 1, 5, '#6b4626'); R(q, 5, 7, 6, 1, '#6b4626'); }
 }
 function fenceTile(q, X, Y, m) { grassTile(q, X, Y, m); R(q, 0, 6, 16, 2, '#8a5e36'); R(q, 0, 11, 16, 2, '#8a5e36'); R(q, 2, 4, 2, 11, '#a8743a'); R(q, 11, 4, 2, 11, '#a8743a'); }
@@ -224,10 +226,39 @@ function townIcon(q, X, Y, m) { grassTile(q, X, Y, m); const ox = S.tile(m, X - 
   R(q, 14, 9, 10, 7, '#ead9b0'); q.fillStyle = '#3c64c4'; q.beginPath(); q.moveTo(13, 10); q.lineTo(19, 4); q.lineTo(25, 10); q.fill(); q.restore(); }
 function caveTile(q, X, Y, m) { rockTile(q, X, Y, m); R(q, 0, 8, 16, 8, PAL.rock[0]); q.fillStyle = '#0a0812'; q.beginPath(); q.ellipse(8, 16, 6, 9, 0, Math.PI, 0); q.fill(); }
 function stairsTile(q, X, Y, m) { if (m === 'town') return pathTile(q, X, Y, m, { u: 1, d: 1, l: 1, r: 1 }); R(q, 0, 0, 16, 16, '#0d0b16'); for (let i = 0; i < 4; i++) R(q, 2, i * 4, 12, 2, '#3a3456'); }
+const INSIDE = new Set(['inn', 'shop', 'smith', 'house']);
+function woodTile(q, X, Y) {
+  R(q, 0, 0, 16, 16, '#b07a44');
+  for (let r = 0; r < 4; r++) { R(q, 0, r * 4 + 3, 16, 1, '#7a5028'); R(q, ((r + X) % 2) ? 5 : 11, r * 4, 1, 3, '#8a5a30'); }
+  R(q, 0, 0, 16, 1, '#c48a50');
+}
+function inWall(q, X, Y, m) {
+  const below = S.tile(m, X, Y + 1);
+  if (below && below !== '#') { R(q, 0, 0, 16, 16, '#e8d6b0'); R(q, 0, 0, 16, 3, '#8a5e36'); R(q, 0, 10, 16, 6, '#8a5e36'); R(q, 0, 10, 16, 1, '#a8743a'); for (let i = 3; i < 16; i += 6) R(q, i, 11, 1, 5, '#6b4626'); }
+  else { R(q, 0, 0, 16, 16, '#3a2414'); R(q, 0, 0, 16, 1, '#5a3a20'); }
+}
+function furniture(q, ch, X, Y, m) {
+  woodTile(q, X, Y);
+  if (ch === 'b') { const top = S.tile(m, X, Y - 1) !== 'b';
+    R(q, 1, top ? 2 : 0, 14, top ? 14 : 13, '#5a3a20'); R(q, 2, top ? 3 : 0, 12, top ? 13 : 12, '#c4503c');
+    if (top) { R(q, 3, 4, 10, 4, '#f4f0e4'); R(q, 2, 9, 12, 1, '#8e3326'); } }
+  if (ch === 'c') { R(q, 0, 3, 16, 12, '#6b4626'); R(q, 0, 3, 16, 4, '#a8743a'); R(q, 0, 3, 16, 1, '#c48a50'); R(q, 0, 14, 16, 2, '#00000040'); }
+  if (ch === 'k') { R(q, 1, 0, 14, 16, '#5a3a20'); for (let r = 0; r < 3; r++) { R(q, 2, 1 + r * 5, 12, 4, '#3a2414'); for (let i = 0; i < 3; i++) R(q, 3 + i * 4, 2 + r * 5, 2, 3, ['#c4503c', '#3c64c4', '#e8c050', '#4a8a4a'][(i + r + X) % 4]); } }
+  if (ch === 't') { q.fillStyle = '#00000030'; q.beginPath(); q.ellipse(8, 13, 6, 2, 0, 0, 7); q.fill(); R(q, 7, 8, 2, 6, '#5a3a20'); q.fillStyle = '#8a5a30'; q.beginPath(); q.ellipse(8, 7, 7, 4, 0, 0, 7); q.fill(); q.fillStyle = '#a8743a'; q.beginPath(); q.ellipse(8, 6, 6, 3, 0, 0, 7); q.fill(); R(q, 6, 3, 3, 3, '#e8e4d8'); }
+  if (ch === 'a') { R(q, 3, 10, 10, 5, '#3a3a48'); R(q, 1, 5, 14, 5, '#5a5a6a'); R(q, 1, 5, 14, 1, '#8a8a9a'); R(q, 12, 6, 4, 2, '#5a5a6a'); }
+  if (ch === 'o') { R(q, 0, 2, 16, 14, '#5a4a48'); R(q, 0, 2, 16, 2, '#7a6a68'); R(q, 3, 7, 10, 8, '#1a0a08'); R(q, 4, 10, 8, 5, '#ff6a2a'); R(q, 5, 11, 6, 3, '#ffd86b'); }
+}
 function counterTile(q, X, Y, m) { grassTile(q, X, Y, m); }
 
 function paintTile(q, m, X, Y, f) {
   const ch = S.tile(m, X, Y), ground = m === 'dun' ? 'f' : 'g';
+  if (INSIDE.has(m)) {
+    if (ch === '#') return inWall(q, X, Y, m);
+    if ('bckta o'.includes(ch) && ch !== ' ') return furniture(q, ch, X, Y, m);
+    if (ch === '1') { woodTile(q, X, Y); R(q, 3, 4, 10, 12, '#e8d6b0'); R(q, 4, 5, 8, 11, '#c4503c'); R(q, 4, 5, 8, 1, '#e07a5a'); return; }
+    if (ch === 'C') { woodTile(q, X, Y); const open = f.chests && f.chests[m + ':' + X + ',' + Y]; R(q, 1, 4, 14, 11, '#4a2e15'); R(q, 2, 5, 12, 9, '#a8743a'); R(q, 2, 5, 12, 3, open ? '#2a1a0a' : '#c48a48'); R(q, 1, 8, 14, 1, '#4a2e15'); R(q, 7, 7, 2, 3, open ? '#6b4626' : '#ffd86b'); return; }
+    return woodTile(q, X, Y);
+  }
   const walk = c => c !== undefined && !'T~^#RHF'.includes(c);
   const isP = c => c === ',' || c === '1' || c === '=' || (m === 'over' && (c === 'Z'));
   const nb = { u: isP(S.tile(m, X, Y - 1)), d: isP(S.tile(m, X, Y + 1)), l: isP(S.tile(m, X - 1, Y)), r: isP(S.tile(m, X + 1, Y)) };
@@ -243,7 +274,7 @@ function paintTile(q, m, X, Y, f) {
     case '#': return wallTile(q, X, Y, m);
     case '_': case '-': case 'B': return floorTile(q, X, Y, m);
     case 'R': return roofTile(q, X, Y, m);
-    case 'H': return houseTile(q, X, Y, m);
+    case 'H': case '2': case '3': case '4': case '5': return houseTile(q, X, Y, m);
     case 'F': return fenceTile(q, X, Y, m);
     case 'Z': return townIcon(q, X, Y, m);
     case 'Y': return caveTile(q, X, Y, m);
@@ -321,13 +352,13 @@ let mapId = 'town', px = 11, py = 12, pd = 'd', blk = null, waitMap = false;
 let tw = null; // laufender Schritt
 const others = new Map();
 let held = null, lastStep = 0, frameT = 0;
-const holdQ = []; const bubbles = new Map(); const chatLog = []; const rewards = [];
+const holdQ = []; const bubbles = new Map(); const chatLog = [];
 let B = null; // Kampf
 
 // ===================== Netzwerk =====================
 function send(o) { if (net) net.send(o); }
 function onMsg(m) {
-  const instant = ['chat', 'toast', 'reward', 'trade_inv', 'duel_inv', 'kicked', 'fatal', 'bturn', 'bwait', 'battle', 'trade_open', 'trade_st', 'trade_end', 'rank', 'needname', 'init'];
+  const instant = ['chat', 'toast', 'wallet', 'wtx', 'trade_inv', 'duel_inv', 'kicked', 'fatal', 'bturn', 'bwait', 'battle', 'trade_open', 'trade_st', 'trade_end', 'rank', 'needname', 'init'];
   if ((mode === 'battle' || (B && B.closing)) && !instant.includes(m.t)) { holdQ.push(m); return; }
   handle(m);
 }
@@ -355,7 +386,8 @@ function handle(m) {
     case 'trade_st': tradeState(m); break;
     case 'trade_end': endTrade(m); break;
     case 'rank': showRank(m); break;
-    case 'reward': gotReward(m); break;
+    case 'wallet': openWallet(m); break;
+    case 'wtx': gotWtx(m); break;
     case 'needname': askName(m.err); break;
     case 'kicked': case 'fatal': net = null; showTitleMsg(m.text); break;
   }
@@ -447,7 +479,7 @@ function hud() {
   $('hname').textContent = me.name + ' Lv' + me.lv;
   $('hhp').style.width = Math.max(0, me.hp / me.mhp * 100) + '%';
   $('hmp').style.width = Math.max(0, me.mp / me.mmp * 100) + '%';
-  $('gold').textContent = me.gold + ' G';
+  $('gold').textContent = '◈ ' + fmtN(me.gold);
 }
 const uiOpen = () => !$('dlg').classList.contains('hidden') || !$('panel').classList.contains('hidden') || !$('modal').classList.contains('hidden');
 function tryStep(d) {
@@ -483,10 +515,11 @@ function drawWorld(t) {
   const M = S.MAPS[mapId], mw = M.rows[0].length * TS, mh = M.rows.length * TS;
   let rx = px, ry = py;
   if (tw) { const k = Math.min(1, (t - tw.t0) / tw.dur); rx = tw.fx + (px - tw.fx) * k; ry = tw.fy + (py - tw.fy) * k; if (k >= 1) tw = null; }
-  const cx = Math.round(Math.max(0, Math.min(mw - W, rx * TS + 8 - W / 2))), cy = Math.round(Math.max(0, Math.min(mh - H, ry * TS + 8 - H * 0.47)));
+  const cx = mw <= W ? 0 : Math.round(Math.max(0, Math.min(mw - W, rx * TS + 8 - W / 2))), cy = mh <= H ? 0 : Math.round(Math.max(0, Math.min(mh - H, ry * TS + 8 - H * 0.47)));
+  const dx0 = mw < W ? Math.round((W - mw) / 2) : 0, dy0 = mh < H ? Math.round((H - mh) / 2) : 0;
   x.fillStyle = '#000'; x.fillRect(0, 0, W, H);
-  x.drawImage(mapLayer(mapId, me.flags), cx, cy, Math.min(W, mw), Math.min(H, mh), mw < W ? (W - mw) / 2 : 0, 0, Math.min(W, mw), Math.min(H, mh));
-  const ox = mw < W ? (W - mw) / 2 - cx : -cx, oy = -cy;
+  x.drawImage(mapLayer(mapId, me.flags), cx, cy, Math.min(W, mw), Math.min(H, mh), dx0, dy0, Math.min(W, mw), Math.min(H, mh));
+  const ox = dx0 - cx, oy = dy0 - cy;
   // Wasser glitzert
   const x0 = Math.floor(cx / TS), y0 = Math.floor(cy / TS);
   for (let Y = y0; Y < y0 + 22; Y++) for (let X = x0; X < x0 + 13; X++) if (S.tile(mapId, X, Y) === '~' && mapId !== 'town') { const p = (t / 600 + hash(X, Y, 9) * 6) % 6; if (p < 1) { x.fillStyle = '#ffffffa0'; x.fillRect(X * TS + ox + 3 + p * 6, Y * TS + oy + 6 + hash(X, Y, 2) * 6, 3, 1); } }
@@ -547,7 +580,9 @@ function showModal(text, btns) {
 function closeModal() { $('modal').classList.add('hidden'); }
 
 const ACTIONS = {
-  status: () => openStatus(), items: () => openItems(), players: () => openPlayers(), rank: () => send({ t: 'rank' }), rewards: () => openRewards(), help: () => openHelp(),
+  status: () => openStatus(), items: () => openItems(), players: () => openPlayers(), rank: () => send({ t: 'rank' }), wallet: () => online ? send({ t: 'wallet' }) : openWallet(null), help: () => openHelp(),
+  copy: () => { try { navigator.clipboard.writeText(walletAddr); toast('Adresse kopiert.'); } catch { toast('Kopieren nicht möglich. Bitte manuell markieren.'); } },
+  wd: () => { const v = parseFloat(($('wdIn').value || '').replace(',', '.')); const n = Math.round(v * 1000); if (!(n > 0)) return toast('Bitte einen Betrag eingeben.'); send({ t: 'withdraw', n }); },
   use: v => send({ t: 'use', i: v }),
   buy: v => send({ t: 'buy', i: v }),
   trade: v => { send({ t: 'trade_req', to: v }); closePanel(); },
@@ -559,7 +594,7 @@ $('bMenu').onclick = () => openMenu();
 $('bChat').onclick = () => openChat();
 function openMenu() {
   if (mode !== 'world') return;
-  const items = [['status', 'Status'], ['items', 'Gegenstände'], ['players', 'Spieler in der Nähe'], ['rank', 'Rangliste'], ['rewards', 'Belohnungen'], ['help', 'Hilfe']];
+  const items = [['status', 'Status'], ['items', 'Gegenstände'], ['players', 'Spieler in der Nähe'], ['rank', 'Rangliste'], ['wallet', 'Wallet · ' + TOK()], ['help', 'Hilfe']];
   panel('MENÜ', items.map(([a, l]) => `<button class="cur" data-a="${a}">${l}</button>`).join(''), [['Schließen', closePanel]], 'menu');
 }
 function bar(v, m, c) { return `<span class="bar" style="width:100%"><i style="width:${Math.max(0, v / m * 100)}%;background:${c}"></i></span>`; }
@@ -579,6 +614,7 @@ function openStatus() {
     <p></p>
     <div class="row"><span>Waffe</span><span>${esc(it[s.wpn] ? it[s.wpn].n : '–')}</span></div>
     <div class="row"><span>Rüstung</span><span>${esc(it[s.arm] ? it[s.arm].n : '–')}</span></div>
+    <div class="row"><span>Guthaben</span><span>${fmtN(s.gold)} ${TOK()}</span></div>
     <div class="row"><span>Duelle</span><span>${s.pvp.w} Siege · ${s.pvp.l} Niederlagen</span></div>
     <div class="row"><span>Zauber</span><span>${Object.entries(S.SPELLS).filter(([, v]) => s.lv >= v.lv).map(([, v]) => v.n).join(', ')}</span></div>`,
     [['Zurück', openMenu]], 'status');
@@ -588,7 +624,7 @@ function openItems() {
     const it = S.ITEMS[k]; const act = it.t === 'use' ? 'Benutzen' : (it.t === 'wpn' || it.t === 'arm') ? 'Ausrüsten' : '';
     return `<div class="row"><span>${esc(it.n)} ×${n}<br><span class="mini">${esc(it.d)}</span></span>${act ? `<button data-a="use" data-v="${k}">${act}</button>` : ''}</div>`;
   }).join('') || '<p>Dein Beutel ist leer.</p>';
-  panel('GEGENSTÄNDE · ' + me.gold + ' G', rows, [['Zurück', openMenu]], 'items');
+  panel('GEGENSTÄNDE', rows, [['Zurück', openMenu]], 'items');
 }
 function openPlayers() {
   const list = [...others.values()];
@@ -604,25 +640,40 @@ function showRank(m) {
   const pv = m.pvp.map((r, i) => `<div class="row"><span>${i + 1}. ${esc(r[0])}</span><span>${r[1]} : ${r[2]}</span></div>`).join('') || '<p>Noch keine Duelle.</p>';
   panel('RANGLISTE', '<p class="lbl">Höchste Level</p>' + lv + '<p class="lbl">Duelle (Siege : Niederlagen)</p>' + pv, [['Zurück', openMenu]], 'rank');
 }
-function openRewards() {
-  const rule = `<p>Für jedes erreichte Level von 2 bis 10 und für den ersten Sieg über den Grottenwächter gibt es einmal pro Wallet eine Belohnung auf ${esc(cfg ? 'Neorinth' : 'deiner Chain')}.</p>`;
-  const list = rewards.map(r => `<p>${r.err ? '⚠️' : '🎁'} ${esc(r.label)}: ${r.err ? esc(r.err) : esc(r.amount) + (r.pending ? ' (noch unbestätigt)' : ' gesendet') + `<br><span class="mini">Tx ${esc(r.tx)}</span>`}</p>`).join('');
-  const st = !online ? '<p class="mini">In der Vorschau gibt es keine Belohnungen.</p>' : me.guest ? '<p class="mini">Gäste erhalten keine Belohnungen. Verbinde deine Wallet.</p>' : '';
-  panel('BELOHNUNGEN', rule + st + (list || ''), [['Zurück', openMenu]], 'rewards');
+let walletAddr = '';
+function openWallet(m) {
+  if (!m) return panel('WALLET', `<p>In der Vorschau gibt es kein ${TOK()}-Guthaben. Online sammelst du ${TOK()} von Monstern, kaufst damit ein und kannst es in deine Wallet auszahlen.</p>`, [['Zurück', openMenu]], 'wallet');
+  walletAddr = m.addr || '';
+  const hist = (m.hist || []).map(h => `<p>${h.k === 'in' ? '⬇ Einzahlung' : '⬆ Auszahlung'} ${fmtN(h.n)} ${TOK()}<br><span class="mini">Tx ${esc(String(h.tx).slice(0, 16))}…</span></p>`).join('');
+  const body = `<div class="row"><span>Guthaben im Spiel</span><span>${fmtN(m.bal)} ${TOK()}</span></div>
+    <p class="mini">Heute noch aus Monster-Beute: ${fmtN(m.earnLeft)} ${TOK()}</p>` +
+    (m.ok ? `<p class="lbl">Einzahlen</p><p>Sende ${TOK()} von deiner verbundenen Wallet an die Spiel-Wallet. Nach etwa einer Minute ist es in deinem Beutel.</p>
+    <p class="mini" style="word-break:break-all">${esc(walletAddr)}</p><button data-a="copy">Adresse kopieren</button>
+    <p class="lbl">Auszahlen</p><p class="mini">Mindestens ${fmtN(m.min)}, heute noch ${fmtN(m.left)} ${TOK()}.</p>
+    <div class="row"><input id="wdIn" inputmode="decimal" placeholder="Betrag, z. B. 0,5"><button data-a="wd">Auszahlen</button></div>`
+    : `<p>${esc(m.reason)}</p>`) + (hist ? '<p class="lbl">Verlauf</p>' + hist : '');
+  panel('WALLET · ' + TOK(), body, [['Zurück', openMenu]], 'wallet');
+}
+function gotWtx(m) {
+  if (m.ok) showDlg('Auszahlung von ' + m.amount + (m.pending ? ' gesendet, die Bestätigung läuft noch.' : ' ist in deiner Wallet!'));
+  else toast('Auszahlung nicht möglich: ' + m.err);
+  if (panelKind === 'wallet') send({ t: 'wallet' });
 }
 function openHelp() {
   panel('HILFE', `<p>Steuerkreuz: laufen. Laufe gegen Bewohner, Truhen, Hebel oder Türen, um sie zu benutzen.</p>
     <p>In Wiesen und in der Moosgrotte lauern Monster. Kämpfe sind rundenbasiert.</p>
     <p>IP füllt sich, wenn du Schaden nimmst. Bei 100 IP kannst du einen Spezialangriff auf alle Gegner einsetzen.</p>
     <p>Moosgrotte: Hebel, Schlüssel und ein Steinblock auf einer Bodenplatte öffnen den Weg. Steckt der Block fest, verlasse die Grotte und komm zurück.</p>
-    <p>Wirst du besiegt, erwachst du im Gasthaus und verlierst die Hälfte deines Goldes.</p>`, [['Zurück', openMenu]], 'help');
+    <p>Die Währung ist ${TOK()}: Monster lassen es fallen, Händler und Gasthaus wollen es haben. Unter »Wallet« zahlst du ein und aus.</p>
+    <p>Händler, Schmied und Gasthaus findest du in den Häusern von Elmsfeld. Sprich sie über die Theke an.</p>
+    <p>Wirst du besiegt, erwachst du im Gasthaus und verlierst ein Zehntel deines Guthabens.</p>`, [['Zurück', openMenu]], 'help');
 }
 function openShop(m) {
-  const rows = m.items.map(k => { const it = S.ITEMS[k]; const eq = me.wpn === k || me.arm === k; return `<div class="row"><span>${esc(it.n)}<br><span class="mini">${esc(it.d)}${eq ? ' · ausgerüstet' : ''}${me.inv[k] ? ' · im Beutel: ' + me.inv[k] : ''}</span></span><button data-a="buy" data-v="${k}" ${me.gold < it.price ? 'disabled' : ''}>${it.price} G</button></div>`; }).join('');
-  panel(m.name.toUpperCase() + ' · ' + me.gold + ' G', rows + '<p class="mini">Gekaufte Ausrüstung legst du im Menü unter »Gegenstände« an.</p>', [['Fertig', closePanel]], 'shop', m);
+  const rows = m.items.map(k => { const it = S.ITEMS[k]; const eq = me.wpn === k || me.arm === k; return `<div class="row"><span>${esc(it.n)}<br><span class="mini">${esc(it.d)}${eq ? ' · ausgerüstet' : ''}${me.inv[k] ? ' · im Beutel: ' + me.inv[k] : ''}</span></span><button data-a="buy" data-v="${k}" ${me.gold < it.price ? 'disabled' : ''}>${fmtN(it.price)}</button></div>`; }).join('');
+  panel(m.name.toUpperCase(), `<p class="mini">Preise in ${TOK()} · Dein Guthaben: ${fmtN(me.gold)}</p>` + rows + '<p class="mini">Gekaufte Ausrüstung legst du im Menü unter »Gegenstände« an.</p>', [['Fertig', closePanel]], 'shop', m);
 }
 function openInn(m) {
-  panel('GASTHAUS', `<p>„Willkommen, Reisende! Eine Nacht kostet ${m.price} Gold."</p><p class="mini">HP ${me.hp}/${me.mhp} · MP ${me.mp}/${me.mmp} · ${me.gold} G</p>`,
+  panel('GASTHAUS', `<p>„Willkommen, Reisende! Eine Nacht kostet ${fmtN(m.price)} ${TOK()}."</p><p class="mini">HP ${me.hp}/${me.mhp} · MP ${me.mp}/${me.mmp} · Guthaben ${fmtN(me.gold)}</p>`,
     [['Übernachten', () => { send({ t: 'inn' }); closePanel(); }, me.gold < m.price], ['Nein danke', closePanel]], 'inn', m);
 }
 // Chat
@@ -661,23 +712,18 @@ function tradeState(m) { if (!trade) return; trade.theirs = m.theirs; trade.okMi
 function sendOffer() { renderTrade(); clearTimeout(offerT); offerT = setTimeout(() => { offerT = null; send({ t: 'trade_offer', i: trade.mine.i, g: trade.mine.g }); }, 350); }
 function renderTrade() {
   if (!trade) return;
-  const fmt = o => (Object.entries(o.i).map(([k, n]) => esc(S.ITEMS[k].n) + ' ×' + n).join(', ') || 'nichts') + (o.g ? ' + ' + o.g + ' G' : '');
+  const fmt = o => (Object.entries(o.i).map(([k, n]) => esc(S.ITEMS[k].n) + ' ×' + n).join(', ') || 'nichts') + (o.g ? ' + ' + fmtN(o.g) + ' ' + TOK() : '');
   const inv = Object.entries(me.inv).filter(([k, n]) => n > 0 && S.ITEMS[k].trade !== false).map(([k, n]) =>
     `<div class="row"><span>${esc(S.ITEMS[k].n)} <span class="mini">(${n})</span></span><span class="cnt"><button data-a="toff" data-v="${k}|-1">−</button><b>${trade.mine.i[k] || 0}</b><button data-a="toff" data-v="${k}|1">+</button></span></div>`).join('') || '<p class="mini">Nichts zum Handeln im Beutel.</p>';
   panel('HANDEL MIT ' + trade.name.toUpperCase(), `
     <p class="lbl">${esc(trade.name)} bietet ${trade.okTheirs ? '✔' : ''}</p><p>${fmt(trade.theirs)}</p>
     <p class="lbl">Du bietest ${trade.okMine ? '✔' : ''}</p><p>${fmt(trade.mine)}</p>
-    <div class="row"><span>Gold <span class="mini">(${me.gold})</span></span><span class="cnt"><button data-a="tgold" data-v="-10">−10</button><b>${trade.mine.g}</b><button data-a="tgold" data-v="10">+10</button></span></div>
+    <div class="row"><span>${TOK()} <span class="mini">(${fmtN(me.gold)})</span></span></div>
+    <div class="row"><span class="cnt"><button data-a="tgold" data-v="-100">−0,1</button><button data-a="tgold" data-v="-10">−0,01</button><b>${fmtN(trade.mine.g)}</b><button data-a="tgold" data-v="10">+0,01</button><button data-a="tgold" data-v="100">+0,1</button></span></div>
     ${inv}<p class="mini">Ändert jemand sein Angebot, müssen beide erneut bestätigen.</p>`,
     [['Bestätigen', () => send({ t: 'trade_ok' }), trade.okMine || !!offerT], ['Abbrechen', () => send({ t: 'trade_cancel' })]], 'trade');
 }
 function endTrade(m) { trade = null; closePanel(); showDlg(m.why); }
-function gotReward(m) {
-  rewards.unshift(m);
-  if (m.err) toast('Belohnung (' + m.label + ') fehlgeschlagen: ' + m.err);
-  else showDlg('🎁 Belohnung für ' + m.label + ': ' + m.amount + (m.pending ? ' wurde gesendet und wird gerade bestätigt.' : ' ist in deiner Wallet!'));
-}
-
 // ===================== Kampf =====================
 function startBattle(m) {
   closeAllUi(); closeModal(); held = null; tw = null; $('toast').classList.add('hidden');
@@ -775,11 +821,12 @@ function battleEnd(end) {
   let lines = [];
   if (end.pvp) lines.push(end.r === 'win' ? 'Du hast das Duell gegen ' + esc(end.opp) + ' gewonnen!' : 'Du hast das Duell gegen ' + esc(end.opp) + ' verloren.', end.why ? esc(end.why) : '');
   else if (end.r === 'win') {
-    lines.push(end.boss ? 'Der Grottenwächter zerfällt zu Staub!' : 'Sieg!', 'Du erhältst ' + end.xp + ' EXP und ' + end.gold + ' Gold.');
+    lines.push(end.boss ? 'Der Grottenwächter zerfällt zu Staub!' : 'Sieg!', 'Du erhältst ' + end.xp + ' EXP und ' + fmtN(end.gold) + ' ' + TOK() + '.');
+    if (end.capped) lines.push('<span class="mini">Tageslimit für Beute erreicht. Morgen gibt es wieder ' + TOK() + '.</span>');
     if (end.drops && end.drops.potion) lines.push('Gefunden: ' + end.drops.potion + '× Trank.');
     for (const lv of end.ups) lines.push('<b style="color:var(--gold)">Level ' + lv + ' erreicht!</b> HP und MP sind voll.');
   } else if (end.r === 'flee') lines.push('Du hast dich in Sicherheit gebracht.');
-  else lines.push('Du wurdest besiegt …', 'Du erwachst im Gasthaus. Die Hälfte deines Goldes ist verloren.');
+  else lines.push('Du wurdest besiegt …', 'Du erwachst im Gasthaus und hast ' + fmtN(end.lost || 0) + ' ' + TOK() + ' verloren.');
   setMsg(lines.filter(Boolean).join('<br>'));
   const c = $('bcmd'); c.innerHTML = ''; c.className = 'win list';
   c.appendChild(cmdBtn('Weiter', () => { B = null; mode = 'world'; G.style.transform = ''; $('bui').classList.add('hidden'); ['pad', 'acts', 'hud'].forEach(i => $(i).classList.remove('hidden')); hud(); flushQ(); }));
