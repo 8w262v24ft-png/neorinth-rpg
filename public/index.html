@@ -83,6 +83,16 @@ input{font:inherit;color:var(--ink);background:#0007;border:calc(var(--u)*.5) so
 #title .win{width:100%}
 #title button.main{width:100%;text-align:center;font-size:1.25em;border:calc(var(--u)*.5) solid #f2f4ff80;margin-top:calc(var(--u)*2)}
 #tmsg{min-height:1.2em;color:var(--dim)}
+#g.wide #panel{left:50%;right:auto;width:calc(var(--u)*250);transform:translateX(-50%)}
+#g.wide #dlg{left:50%;right:auto;width:calc(var(--u)*280);transform:translateX(-50%);bottom:calc(var(--u)*16)}
+#g.wide #bui{left:50%;right:auto;width:calc(var(--u)*320);transform:translateX(-50%)}
+#g.wide #modal{left:50%;right:auto;width:calc(var(--u)*240);transform:translateX(-50%)}
+#g.wide #hud{left:50%;right:auto;width:calc(var(--u)*300);transform:translateX(-50%)}
+#g.wide #toast{bottom:calc(var(--u)*24)}
+#g.wide #title{align-items:flex-end;justify-content:center;padding:calc(var(--u)*10) calc(var(--u)*18)}
+#g.wide #title .win{width:calc(var(--u)*230)}
+#g.wide #logo{top:12%;left:0;right:50%}
+.key{display:inline-block;min-width:1.2em;color:var(--dim);font-size:.85em}
 </style>
 </head>
 <body>
@@ -124,11 +134,26 @@ input{font:inherit;color:var(--ink);background:#0007;border:calc(var(--u)*.5) so
 <script>
 'use strict';
 const S = window.NEO, $ = id => document.getElementById(id);
-const W = 180, H = 320, SC = 3, TS = 16;
+let W = 180, H = 320, wide = false;
+const SC = 3, TS = 16;
 const cv = $('c'), x = cv.getContext('2d'), G = $('g');
-cv.width = W * SC; cv.height = H * SC;
-function fit() { const w = Math.min(innerWidth, innerHeight * 9 / 16); G.style.width = w + 'px'; G.style.height = w * 16 / 9 + 'px'; G.style.setProperty('--u', (w / 180) + 'px'); }
+// Passt sich automatisch an: Hochformat (Handy) oder Breitbild (PC, Tablet, Handy quer)
+const mqFine = matchMedia('(pointer: fine)');
+let FINE = mqFine.matches;
+function fit() {
+  const ww = innerWidth, wh = innerHeight, asp = ww / wh;
+  wide = asp >= 1.05;
+  if (wide) { H = 224; W = Math.max(300, Math.min(520, Math.round(H * asp))); }
+  else { W = 180; H = Math.max(280, Math.min(400, Math.round(W / asp))); }
+  const sc = Math.min(ww / W, wh / H);
+  G.style.width = Math.floor(W * sc) + 'px'; G.style.height = Math.floor(H * sc) + 'px';
+  G.style.setProperty('--u', (wide ? sc * 0.72 : sc) + 'px');
+  G.classList.toggle('wide', wide);
+  cv.width = W * SC; cv.height = H * SC;
+}
 addEventListener('resize', fit); fit();
+try { mqFine.addEventListener('change', e => { FINE = e.matches; }); } catch { }
+addEventListener('pointerdown', e => { FINE = e.pointerType === 'mouse'; }, true);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmtN = n => (n / 1000).toFixed(3).replace('.', ',');
 // genaue Beträge in Basiseinheiten (18 Nachkommastellen) – ohne Rundungsfehler
@@ -534,7 +559,7 @@ function createForm(kind, err) {
 
 // ===================== Welt// ===================== Welt =====================
 function startWorld() {
-  if (!hintShown) { hintShown = true; setTimeout(() => toast('Tippe auf ein Feld, um dorthin zu laufen, oder ziehe mit dem Finger wie mit einem Joystick.'), 2300); }
+  if (!hintShown) { hintShown = true; setTimeout(() => toast(FINE ? 'Klicke auf ein Feld, um dorthin zu laufen, oder nutze Pfeiltasten bzw. W/A/S/D. M = Menü, C = Chat.' : 'Tippe auf ein Feld, um dorthin zu laufen, oder ziehe mit dem Finger wie mit einem Joystick.'), 2300); }
   mode = 'world'; $('title').classList.add('hidden');
   ['hud', 'pad', 'acts'].forEach(i => $(i).classList.remove('hidden'));
   hud();
@@ -640,11 +665,38 @@ function bindPad(id, d) {
 }
 bindPad('pU', 'u'); bindPad('pD', 'd'); bindPad('pL', 'l'); bindPad('pR', 'r');
 const KEYS = { ArrowUp: 'u', ArrowDown: 'd', ArrowLeft: 'l', ArrowRight: 'r', w: 'u', s: 'd', a: 'l', d: 'r' };
+const vis = id => !$(id).classList.contains('hidden');
+function keyNav(e, box) {
+  const bs = [...box.querySelectorAll('button')].filter(b => !b.disabled && b.offsetParent);
+  if (!bs.length) return false;
+  if (/^[1-9]$/.test(e.key)) { const b = bs[+e.key - 1]; if (b) { e.preventDefault(); b.click(); } return true; }
+  const i = bs.indexOf(document.activeElement);
+  if (['ArrowDown', 'ArrowRight', 'ArrowUp', 'ArrowLeft'].includes(e.key)) {
+    e.preventDefault(); const dlt = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : -1;
+    bs[i < 0 ? 0 : (i + dlt + bs.length) % bs.length].focus(); return true;
+  }
+  return false;
+}
 addEventListener('keydown', e => {
-  if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
-  if (KEYS[e.key]) { e.preventDefault(); held = KEYS[e.key]; tryStep(held); }
-  if ((e.key === 'Enter' || e.key === ' ') && !$('dlg').classList.contains('hidden')) { e.preventDefault(); closeDlg(); }
-  if (e.key === 'Escape') closeAllUi();
+  FINE = true;
+  const tag = document.activeElement && document.activeElement.tagName;
+  if (tag === 'INPUT') { if (e.key === 'Escape') { document.activeElement.blur(); closeAllUi(); } return; }
+  if (vis('modal')) { if (keyNav(e, $('modal'))) return; if (e.key === 'Escape') { const bs = $('modal').querySelectorAll('button'); if (bs.length) bs[bs.length - 1].click(); } return; }
+  if (vis('dlg')) { if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape') { e.preventDefault(); closeDlg(); } return; }
+  if (mode === 'battle') {
+    if (keyNav(e, $('bcmd'))) return;
+    if (e.key === 'Escape') { const z = [...$('bcmd').querySelectorAll('button')].find(b => b.textContent.endsWith('Zurück')); if (z) z.click(); }
+    return;
+  }
+  if (vis('panel')) {
+    if (keyNav(e, $('panel'))) return;
+    if (e.key === 'Escape') { e.preventDefault(); if (panelKind === 'trade') send({ t: 'trade_cancel' }); else closePanel(); }
+    return;
+  }
+  if (mode === 'title') { keyNav(e, $('tbtns')); return; }
+  if (KEYS[e.key]) { e.preventDefault(); route = []; held = KEYS[e.key]; tryStep(held); return; }
+  if (mode === 'world' && (e.key === 'm' || e.key === 'M')) { e.preventDefault(); openMenu(); }
+  if (mode === 'world' && (e.key === 'c' || e.key === 'C')) { e.preventDefault(); openChat(); }
 });
 addEventListener('keyup', e => { if (KEYS[e.key] === held) held = null; });
 
@@ -660,7 +712,7 @@ function drawWorld(t) {
   const ox = dx0 - cx, oy = dy0 - cy; cam.ox = ox; cam.oy = oy;
   // Wasser glitzert
   const x0 = Math.floor(cx / TS), y0 = Math.floor(cy / TS);
-  for (let Y = y0; Y < y0 + 22; Y++) for (let X = x0; X < x0 + 13; X++) if (S.tile(mapId, X, Y) === '~' && mapId !== 'town') { const p = (t / 600 + hash(X, Y, 9) * 6) % 6; if (p < 1) { x.fillStyle = '#ffffffa0'; x.fillRect(X * TS + ox + 3 + p * 6, Y * TS + oy + 6 + hash(X, Y, 2) * 6, 3, 1); } }
+  for (let Y = y0; Y < y0 + Math.ceil(H / TS) + 2; Y++) for (let X = x0; X < x0 + Math.ceil(W / TS) + 2; X++) if (S.tile(mapId, X, Y) === '~' && mapId !== 'town') { const p = (t / 600 + hash(X, Y, 9) * 6) % 6; if (p < 1) { x.fillStyle = '#ffffffa0'; x.fillRect(X * TS + ox + 3 + p * 6, Y * TS + oy + 6 + hash(X, Y, 2) * 6, 3, 1); } }
   const ents = [];
   // Händler & Bewohner
   M.rows.forEach((row, Y) => { for (let X = 0; X < row.length; X++) { const ch = row[X]; if (NPCPAL[ch]) ents.push({ y: Y, f: () => drawChar(NPCPAL[ch], 'd', 0, X * TS + ox, Y * TS + oy, null) }); } });
@@ -819,7 +871,7 @@ function priceInfo(coins) {
   return { label: fmtN(coins), detail: `inkl. Gebühr genau ${fmtB(t)}`, can: have === null || have >= t };
 }
 function openHelp() {
-  panel('HILFE', `<p>Tippe auf ein Feld, und dein Held läuft dorthin. Tippst du auf Bewohner, Händler, Truhen, Hebel oder Türen, läuft er hin und benutzt sie. Oder ziehe mit dem Finger wie mit einem Joystick.</p>
+  panel('HILFE', `${FINE ? '<p>Klicke auf ein Feld, und dein Held läuft dorthin. Klickst du auf Bewohner, Händler, Truhen, Hebel oder Türen, läuft er hin und benutzt sie. Laufen geht auch mit Pfeiltasten oder W/A/S/D.</p><p>Tasten: M Menü, C Chat, Enter weiter, Esc zurück. In Kampf und Menüs wählst du mit 1 bis 9 oder den Pfeiltasten und Enter.</p>' : '<p>Tippe auf ein Feld, und dein Held läuft dorthin. Tippst du auf Bewohner, Händler, Truhen, Hebel oder Türen, läuft er hin und benutzt sie. Oder ziehe mit dem Finger wie mit einem Joystick.</p>'}
     <p>In Wiesen und in der Moosgrotte lauern Monster. Kämpfe sind rundenbasiert.</p>
     <p>IP füllt sich, wenn du Schaden nimmst. Bei 100 IP kannst du einen Spezialangriff auf alle Gegner einsetzen.</p>
     <p>Moosgrotte: Hebel, Schlüssel und ein Steinblock auf einer Bodenplatte öffnen den Weg. Steckt der Block fest, verlasse die Grotte und komm zurück.</p>
@@ -908,7 +960,11 @@ function renderStat() {
     <div class="r"><span class="lbl">IP</span>${bar(s.ip, 100, 'var(--ip)')}<span>${s.ip}</span></div>`;
 }
 function cmdBtn(label, fn, dis) { const b = document.createElement('button'); b.className = 'cur'; b.textContent = label; b.disabled = !!dis; b.onclick = fn; return b; }
+function numberCmds() { if (!FINE) return; let n = 0; $('bcmd').querySelectorAll('button').forEach(b => { if (n < 9) { const k = document.createElement('span'); k.className = 'key'; k.textContent = ++n; b.prepend(k); } }); }
 function renderCmd() {
+  renderCmd0(); numberCmds();
+}
+function renderCmd0() {
   if (B && B.closing) return;
   const c = $('bcmd'); c.innerHTML = ''; c.className = 'win';
   if (!B || B.busy || B.wait) { c.innerHTML = '<span class="mini">…</span>'; return; }
@@ -990,6 +1046,7 @@ function battleEnd(end) {
   else lines.push('Du wurdest besiegt …', 'Du erwachst im Gasthaus' + (end.lost ? ' und hast ' + fmtN(end.lost) + ' ' + TOK() + (walletMode() ? ' deiner Beute' : '') + ' verloren.' : '.'));
   setMsg(lines.filter(Boolean).join('<br>'));
   const c = $('bcmd'); c.innerHTML = ''; c.className = 'win list';
+  setTimeout(numberCmds, 0);
   c.appendChild(cmdBtn('Weiter', () => { B = null; mode = 'world'; G.style.transform = ''; $('bui').classList.add('hidden'); ['pad', 'acts', 'hud'].forEach(i => $(i).classList.remove('hidden')); hud(); flushQ(); }));
 }
 function drawBattle(t) {
@@ -1034,19 +1091,23 @@ function drawBattle(t) {
     x.font = '8px "Press Start 2P"'; x.textAlign = 'center'; x.fillStyle = '#000'; x.fillText(p.v, X + 1, Y + 1); x.fillStyle = p.c; x.fillText(p.v, X, Y);
   }
   if (B.shake && now - B.shake < 300) { const a = Math.sin((now - B.shake) / 30) * 3; G.style.transform = `translateX(${a}px)`; } else G.style.transform = '';
-  if (now - B.t0 < 500) { const k = (now - B.t0) / 500; x.fillStyle = '#000'; for (let i = 0; i < 16; i++) x.fillRect(0, i * 20, W * (1 - k) * (i % 2 ? 1 : .8), 20); }
+  if (now - B.t0 < 500) { const k = (now - B.t0) / 500; x.fillStyle = '#000'; for (let i = 0; i * 20 < H; i++) x.fillRect(0, i * 20, W * (1 - k) * (i % 2 ? 1 : .8), 20); }
 }
 
 // ===================== Hauptschleife =====================
 function drawTitle(t) {
   const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#0b1240'); g.addColorStop(.6, '#2a3cae'); g.addColorStop(1, '#5a2a6a'); x.fillStyle = g; x.fillRect(0, 0, W, H);
   for (let i = 0; i < 40; i++) { const a = (hash(i, 1) * W + t / 80 * (0.2 + hash(i, 2))) % W; x.fillStyle = hash(i, 3) < .3 ? '#ffd86b' : '#ffffffb0'; x.fillRect(a, hash(i, 4) * H * .6, 1, 1); }
-  x.fillStyle = '#1a1438'; x.beginPath(); x.moveTo(0, 230); x.lineTo(30, 200); x.lineTo(55, 215); x.lineTo(90, 180); x.lineTo(125, 210); x.lineTo(150, 195); x.lineTo(180, 220); x.lineTo(180, 320); x.lineTo(0, 320); x.fill();
+  const kx = W / 180, base = H - 90, my = y => base + (y - 230);
+  x.fillStyle = '#1a1438'; x.beginPath(); x.moveTo(0, my(230));
+  for (const [a, b] of [[30, 200], [55, 215], [90, 180], [125, 210], [150, 195], [180, 220]]) x.lineTo(a * kx, my(b));
+  x.lineTo(W, H); x.lineTo(0, H); x.fill();
+  const cx = wide ? Math.round(W * 0.27) : Math.round(W / 2), cy = wide ? Math.round(H * 0.42) : Math.round(H * 0.34);
   if (preview) {
     const fr = Math.floor(t / 400) % 2 ? 1 : 2;
-    x.fillStyle = '#0006'; x.beginPath(); x.ellipse(90, 176, 16, 4, 0, 0, 7); x.fill();
-    x.drawImage(charSprite(palFor({ col: 200, cls: preview.cls, sex: preview.sex }), 'd', fr), 72, 110, 36, 51);
-  } else { x.fillStyle = '#100c26'; x.fillRect(84, 150, 12, 70); x.beginPath(); x.moveTo(80, 152); x.lineTo(90, 132); x.lineTo(100, 152); x.fill(); x.fillStyle = '#ffd86b'; x.fillRect(88, 165, 4, 5); }
+    x.fillStyle = '#0006'; x.beginPath(); x.ellipse(cx, cy + 66, 16, 4, 0, 0, 7); x.fill();
+    x.drawImage(charSprite(palFor({ col: 200, cls: preview.cls, sex: preview.sex }), 'd', fr), cx - 18, cy, 36, 51);
+  } else { x.fillStyle = '#100c26'; x.fillRect(cx - 6, cy + 40, 12, 70); x.beginPath(); x.moveTo(cx - 10, cy + 42); x.lineTo(cx, cy + 22); x.lineTo(cx + 10, cy + 42); x.fill(); x.fillStyle = '#ffd86b'; x.fillRect(cx - 2, cy + 55, 4, 5); }
 }
 function loop(t) {
   frameT = t; x.setTransform(SC, 0, 0, SC, 0, 0); x.imageSmoothingEnabled = false;
