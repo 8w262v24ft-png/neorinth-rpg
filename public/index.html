@@ -135,7 +135,7 @@ input{font:inherit;color:var(--ink);background:#0007;border:calc(var(--u)*.5) so
 'use strict';
 const S = window.NEO, $ = id => document.getElementById(id);
 let W = 180, H = 320, wide = false;
-const SC = 3, TS = 16;
+let SC = 3; const TS = 16;
 const cv = $('c'), x = cv.getContext('2d'), G = $('g');
 // Passt sich automatisch an: Hochformat (Handy) oder Breitbild (PC, Tablet, Handy quer)
 const mqFine = matchMedia('(pointer: fine)');
@@ -149,6 +149,7 @@ function fit() {
   G.style.width = Math.floor(W * sc) + 'px'; G.style.height = Math.floor(H * sc) + 'px';
   G.style.setProperty('--u', (wide ? sc * 0.72 : sc) + 'px');
   G.classList.toggle('wide', wide);
+  SC = Math.max(3, Math.min(8, Math.round(sc * (devicePixelRatio || 1))));   // volle Bildschirmschärfe
   cv.width = W * SC; cv.height = H * SC;
 }
 addEventListener('resize', fit); fit();
@@ -343,6 +344,21 @@ const HALF_DOWN = ['....oo', '...ohh', '..ohhh', '..ohhh', '..ohss', '..oses', '
 const HALF_UP = ['....oo', '...ohh', '..ohhh', '..ohhh', '..ohhh', '..ohhh', '..ohhh', '...ohh', '..occc', '.occcc', '.osccc', '.occcc', '..obbb'];
 const SIDE = ['....oooo....', '...ohhhho...', '..ohhhhhho..', '..ohhhhhhho.', '..ohhhhsso..', '..ohhhssseo.', '..ohhsssso..', '...ohsssso..', '...occccoo..', '..occccco...', '..occcsso...', '..occccco...', '..obbbbbo...'];
 const charCache = {};
+// Hochauflösende Figuren (Atlas mit Fusspunkten). Zuerst nur die Magierin.
+const HD = { magierin: { src: (window.HD_INLINE && HD_INLINE.magierin) || '/sprites/magierin.png', m: {"h":197,"f":{"walk_d_0":[0,0,130,197,68.8,196.6],"walk_d_1":[132,0,133,197,68.8,196.6],"walk_d_2":[267,0,133,197,68.8,196.6],"walk_d_3":[402,0,130,197,74.9,196.6],"walk_u_0":[534,0,135,193,61.6,195.1],"walk_u_1":[671,0,133,196,60.5,195.8],"walk_u_2":[806,0,133,196,61.2,195.8],"walk_u_3":[941,0,133,195,41.0,195.1],"walk_r_0":[1076,0,127,191,54.7,190.8],"walk_r_1":[1205,0,122,188,58.3,189.4],"walk_r_2":[1329,0,122,191,50.8,190.8],"walk_r_3":[1453,0,121,188,60.1,189.4],"idle_d_0":[1576,0,130,197,69.1,197.3],"idle_d_1":[1708,0,130,199,70.2,198.7],"idle_d_2":[1840,0,129,199,69.1,198.7],"idle_d_3":[0,201,130,198,69.5,198.0],"attack_0":[132,201,135,194,49.7,194.4],"attack_1":[269,201,162,188,66.6,187.9],"attack_2":[433,201,183,177,57.6,177.1],"attack_3":[618,201,156,183,47.9,182.9],"cast_0":[776,201,149,195,50.8,195.1],"cast_1":[927,201,146,192,58.3,192.2],"cast_2":[1075,201,150,192,62.3,191.5],"cast_3":[1227,201,148,194,67.7,193.7],"hit_0":[1377,201,135,193,71.6,193.0],"hit_1":[1514,201,158,183,103.3,186.5],"hit_2":[1674,201,145,179,54.4,179.3],"hit_3":[1821,201,145,188,49.7,187.9],"death_0":[0,401,136,192,71.3,192.2],"death_1":[138,401,136,175,54.4,175.0],"death_2":[276,401,166,136,82.4,136.1],"death_3":[444,401,203,96,101.2,95.8],"fx_orb_0":[649,401,98,103,49.0,51.5],"fx_orb_1":[749,401,140,107,70.0,53.5],"fx_orb_2":[891,401,207,116,103.5,58.0],"fx_orb_3":[1100,401,205,115,102.5,57.5],"fx_circle_0":[1307,401,145,94,72.5,47.0],"fx_circle_1":[1454,401,163,119,81.5,59.5],"fx_circle_2":[1619,401,176,151,88.0,75.5],"fx_circle_3":[1797,401,202,165,101.0,82.5],"fx_burst_0":[0,595,92,88,46.0,44.0],"fx_burst_1":[94,595,193,137,96.5,68.5],"fx_burst_2":[289,595,198,169,99.0,84.5],"fx_burst_3":[489,595,203,155,101.5,77.5]},"a":{"idle_d":["idle_d_0","idle_d_1","idle_d_2","idle_d_3"],"idle_u":["walk_u_0"],"idle_r":["walk_r_0"],"walk_d":["walk_d_0","walk_d_1","walk_d_2","walk_d_3"],"walk_u":["walk_u_0","walk_u_1","walk_u_2","walk_u_3"],"walk_r":["walk_r_0","walk_r_1","walk_r_2","walk_r_3"],"attack":["attack_0","attack_1","attack_2","attack_3"],"cast":["cast_0","cast_1","cast_2","cast_3"],"hit":["hit_0","hit_1","hit_2","hit_3"],"death":["death_0","death_1","death_2","death_3"],"front":["idle_d_0"],"fx_orb":["fx_orb_0","fx_orb_1","fx_orb_2","fx_orb_3"],"fx_circle":["fx_circle_0","fx_circle_1","fx_circle_2","fx_circle_3"],"fx_burst":["fx_burst_0","fx_burst_1","fx_burst_2","fx_burst_3"]}} } };
+for (const k in HD) { const im = new Image(); im.onload = () => HD[k].ok = true; im.src = HD[k].src; HD[k].img = im; }
+const HD_H = 30;                                        // Höhe in Spielpixeln (Hut bis Fuss)
+function hdFor(pal) { const s = pal && pal.hd && HD[pal.hd]; return s && s.ok ? s : null; }
+function hdFrame(s, anim, i) { const l = s.m.a[anim] || s.m.a.idle_d; return s.m.f[l[((i % l.length) + l.length) % l.length]]; }
+// zeichnet ein Bild; fx,fy = Fusspunkt (bzw. Mitte bei Effekten), k = Zusatzskalierung
+function hdDraw(q, s, anim, i, fx, fy, k, flip, add) {
+  const f = hdFrame(s, anim, i), sc = HD_H / s.m.h * (k || 1);
+  q.save(); q.imageSmoothingEnabled = true; q.imageSmoothingQuality = 'high';
+  if (add) q.globalCompositeOperation = 'lighter';
+  q.translate(fx, fy); if (flip) q.scale(-1, 1);
+  q.drawImage(s.img, f[0], f[1], f[2], f[3], -f[4] * sc, -f[5] * sc, f[2] * sc, f[3] * sc);
+  q.restore();
+}
 function hsl(h, s, l) { return `hsl(${h},${s}%,${l}%)`; }
 function charSprite(pal, dir, fr) {
   const key = pal.k + dir + fr; if (charCache[key]) return charCache[key];
@@ -375,6 +391,7 @@ function palFor(o) {
   const pal = { k: 'h' + hue + (o.cls || '') + (o.sex || ''), hair: hsl((hue + 30) % 360, 45, 32), hairL: hsl((hue + 30) % 360, 50, 48), coat: hsl(hue, 60, 46), pants: hsl((hue + 200) % 360, 25, 28) };
   if (c) Object.assign(pal, c);
   if (o.sex === 'w') pal.long = true;
+  if (o.cls === 'magier' && o.sex === 'w') { pal.hd = 'magierin'; pal.k += 'H'; }
   return pal;
 }
 const NPCPAL = {
@@ -395,7 +412,7 @@ function drawMon(q, k, cx, cy, t, s, col) {
   else if (k === 'skel') { R(q, -1, -2, 2, 14, '#e8e4d8'); for (let i = 0; i < 4; i++) R(q, -6, i * 3, 12, 1, '#e8e4d8'); R(q, -9, 0, 2, 10, '#e8e4d8'); R(q, 7, 0, 2, 10, '#e8e4d8'); R(q, -5, 12, 2, 7, '#e8e4d8'); R(q, 3, 12, 2, 7, '#e8e4d8'); C(0, -9, 7, '#f4f0e4'); C(-3, -9, 2, '#1a1228'); C(3, -9, 2, '#1a1228'); R(q, -3, -4, 6, 2, '#1a1228'); R(q, 9, -8, 1.5, 16, '#a8a8b8'); R(q, 7, 2, 6, 1.5, '#8a5e36'); }
   else if (k === 'golem') { E(0, 2, 14, 13, '#6a6458'); E(-2, 0, 12, 11, '#8a8272'); E(-5, -8, 7, 4, '#5fa04a'); E(6, -6, 4, 3, '#5fa04a'); R(q, -18, -2, 6, 12, '#7a7262'); R(q, 12, -2, 6, 12, '#7a7262'); C(-4, -1, 2, '#6bff8a'); C(4, -1, 2, '#6bff8a'); }
   else if (k === 'boss') { E(0, 4, 24, 20, '#4a4458'); E(-2, 1, 22, 18, '#6a6278'); for (const [a, b, r] of [[-12, -12, 7], [8, -14, 6], [16, -4, 5], [-18, 0, 4]]) E(a, b, r, r * .6, '#4f9a3f'); R(q, -30, -4, 9, 20, '#5a5468'); R(q, 21, -4, 9, 20, '#5a5468'); R(q, -32, 14, 12, 4, '#4a4458'); R(q, 20, 14, 12, 4, '#4a4458'); const g = .6 + Math.sin(t * 4) * .4; C(0, 6, 5, `rgba(255,90,60,${g})`); C(0, 6, 2.5, '#ffd86b'); C(-7, -4, 2.5, '#ff4a3a'); C(7, -4, 2.5, '#ff4a3a'); }
-  else if (k === 'hero') { q.scale(1 / s * 3, 1 / s * 3); q.drawImage(charSprite(palFor(col || 200), 'd', 0), -6, -10); }
+  else if (k === 'hero') { q.scale(1 / s * 3, 1 / s * 3); const hp = palFor(col || 200), hs = hdFor(hp); if (hs) hdDraw(q, hs, 'idle_d', Math.floor(t * 1000 / 450), 0, 7, 1); else q.drawImage(charSprite(hp, 'd', 0), -6, -10); }
   q.restore();
 }
 
@@ -731,17 +748,26 @@ function drawWorld(t) {
 }
 function colorMe() { let h = 0; for (const c of String(myId)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h % 360; }
 function drawChar(pal, d, fr, X, Y, o) {
-  x.fillStyle = '#0004'; x.beginPath(); x.ellipse(X + 8, Y + 15, 5, 2, 0, 0, 7); x.fill();
-  x.drawImage(charSprite(pal, d, fr), Math.round(X + 2), Math.round(Y - 2 - (fr ? 1 : 0)));
+  const hs = hdFor(pal), now = performance.now();
+  if (hs) {
+    const dir = d === 'l' || d === 'r' ? 'r' : d === 'u' ? 'u' : 'd';
+    x.fillStyle = '#0004'; x.beginPath(); x.ellipse(X + 8, Y + 15, 6, 2, 0, 0, 7); x.fill();
+    if (fr) hdDraw(x, hs, 'walk_' + dir, Math.floor(now / 140), X + 8, Y + 15.5, 1, d === 'l');
+    else hdDraw(x, hs, 'idle_' + dir, Math.floor(now / 450), X + 8, Y + 15.5, 1, d === 'l');
+  } else {
+    x.fillStyle = '#0004'; x.beginPath(); x.ellipse(X + 8, Y + 15, 5, 2, 0, 0, 7); x.fill();
+    x.drawImage(charSprite(pal, d, fr), Math.round(X + 2), Math.round(Y - 2 - (fr ? 1 : 0)));
+  }
+  const ly = hs ? 14 : 0;   // Name über dem Hut
   if (o && o.name) {
     x.font = '8px VT323'; x.textAlign = 'center';
     const label = o.name + (o.busy ? (o.busy === 'b' ? ' ⚔' : o.busy === 'd' ? ' ⚔' : ' ⇄') : '');
-    x.fillStyle = '#000a'; x.fillText(label, X + 8.5, Y - 4.5); x.fillStyle = o.me ? '#ffd86b' : '#fff'; x.fillText(label, X + 8, Y - 5);
+    x.fillStyle = '#000a'; x.fillText(label, X + 8.5, Y - 4.5 - ly); x.fillStyle = o.me ? '#ffd86b' : '#fff'; x.fillText(label, X + 8, Y - 5 - ly);
     const bb = bubbles.get(o.id);
     if (bb && performance.now() - bb.t < 4500) {
       x.font = '8px VT323'; const w = Math.min(120, x.measureText(bb.text).width + 6), tx = Math.max(2, Math.min(W - w - 2, X + 8 - w / 2));
-      x.fillStyle = '#fff'; x.fillRect(tx, Y - 19, w, 10); x.fillStyle = '#1a1228'; x.textAlign = 'left';
-      x.fillText(bb.text.length > 26 ? bb.text.slice(0, 25) + '…' : bb.text, tx + 3, Y - 11.5);
+      x.fillStyle = '#fff'; x.fillRect(tx, Y - 19 - ly, w, 10); x.fillStyle = '#1a1228'; x.textAlign = 'left';
+      x.fillText(bb.text.length > 26 ? bb.text.slice(0, 25) + '…' : bb.text, tx + 3, Y - 11.5 - ly);
     }
   }
 }
@@ -1006,22 +1032,22 @@ async function battleTurn(m) {
     if (e.a === 'txt') { setMsg(esc(e.m)); await wait(700); continue; }
     if (e.a === 'hit') {
       setMsg(esc(nm(e.s)) + ' greift an!' + (e.c ? ' <b style="color:var(--gold)">Volltreffer!</b>' : ''));
-      if (e.s === 'p') { B.fx = { k: 'slash', t: e.t, t0: performance.now() }; await wait(250); hitEnemy(e.t, e.d); }
+      if (e.s === 'p') { heroAct('attack', e.t); B.fx = { k: 'slash', t: e.t, t0: performance.now() }; await wait(250); hitEnemy(e.t, e.d); }
       else { if (B.en[e.s]) B.en[e.s].sh = performance.now(); await wait(200); hitMe(e.d); }
       await wait(550); continue;
     }
     if (e.a === 'mag' || e.a === 'spc') {
       setMsg(esc(nm(e.s)) + (e.a === 'spc' ? ' entfesselt den Wirbelschlag!' : ' wirkt ' + SPN[e.sp] + '!'));
       const tg = [].concat(e.t);
-      if (e.s === 'p') { B.fx = { k: e.a === 'spc' ? 'spc' : e.sp, t: tg, t0: performance.now() }; await wait(400); tg.forEach((t, i) => hitEnemy(t, e.d[i])); }
+      if (e.s === 'p') { heroAct('spell', tg); B.fx = { k: e.a === 'spc' ? 'spc' : e.sp, t: tg, t0: performance.now() }; await wait(myHd() ? 600 : 400); tg.forEach((t, i) => hitEnemy(t, e.d[i])); }
       else { if (B.en[e.s]) B.en[e.s].sh = performance.now(); B.fx = { k: 'flashme', t0: performance.now() }; await wait(300); hitMe(e.d[0]); }
       await wait(600); continue;
     }
-    if (e.a === 'heal') { setMsg(esc(nm(e.s)) + (e.sp === 'heal' ? ' wirkt Heilen' : ' benutzt ' + SPN[e.sp]) + ' und erhält ' + e.v + ' HP.'); if (e.s !== 'p' && B.en[e.s]) { B.pops.push({ t: e.s, v: '+' + e.v, c: '#6bff8a', t0: performance.now() }); } await wait(800); continue; }
+    if (e.a === 'heal') { if (e.s === 'p') heroAct('heal'); setMsg(esc(nm(e.s)) + (e.sp === 'heal' ? ' wirkt Heilen' : ' benutzt ' + SPN[e.sp]) + ' und erhält ' + e.v + ' HP.'); if (e.s !== 'p' && B.en[e.s]) { B.pops.push({ t: e.s, v: '+' + e.v, c: '#6bff8a', t0: performance.now() }); } await wait(800); continue; }
     if (e.a === 'mp') { setMsg(esc(nm(e.s)) + ' benutzt ' + SPN[e.sp] + ' und erhält ' + e.v + ' MP.'); await wait(800); continue; }
     if (e.a === 'grd') { setMsg(esc(nm(e.s)) + ' geht in Abwehrhaltung.'); await wait(600); continue; }
     if (e.a === 'flee') { setMsg(e.ok ? 'Du bist entkommen!' : 'Die Flucht misslingt!'); await wait(700); continue; }
-    if (e.a === 'die') { if (e.t !== 'p' && B.en[e.t]) { B.en[e.t].dead = performance.now(); setMsg(esc(B.en[e.t].n) + ' ist besiegt!'); await wait(500); } continue; }
+    if (e.a === 'die') { if (e.t === 'p') { heroAnim('death'); await wait(900); } if (e.t !== 'p' && B.en[e.t]) { B.en[e.t].dead = performance.now(); setMsg(esc(B.en[e.t].n) + ' ist besiegt!'); await wait(500); } continue; }
     if (e.a === 'sur') { setMsg(esc(nm(e.s)) + ' gibt auf.'); await wait(700); continue; }
   }
   m.en.forEach((hp, i) => { if (B.en[i]) { B.en[i].hp = hp; B.en[i].shown = hp; } });
@@ -1030,8 +1056,49 @@ async function battleTurn(m) {
   if (m.end) return battleEnd(m.end);
   B.busy = false; setMsg('Was tust du?'); renderCmd();
 }
+// ---- eigene Figur im Kampf (nur wenn ein HD-Sprite existiert) ----
+const HERO_DUR = { attack: 110, cast: 170, hit: 140, death: 260 };
+function myHd() { return me && hdFor(palFor({ cls: me.cls, sex: me.sex })); }
+function heroAnim(k) { if (B && myHd() && !(B.ha && B.ha.k === 'death')) B.ha = { k, t0: performance.now() }; }
+function heroFx(k, from, to, delay, dur) { if (B && myHd()) (B.hfx = B.hfx || []).push({ k, from, to, t0: performance.now() + (delay || 0), dur }); }
+function heroAct(kind, targets) {
+  if (!B || !myHd() || !B.hp0) return;
+  const [hx, hy] = B.hp0, head = [hx + 10, hy - 22];
+  if (kind === 'attack') {
+    heroAnim('attack');
+    for (const t of [].concat(targets)) { const e = B.en[t]; if (e && e.cx !== undefined) heroFx('fx_burst', [e.cx, e.cy], null, 260, 380); }
+  } else {
+    heroAnim('cast'); heroFx('fx_circle', [hx, hy], null, 0, 900);
+    if (kind === 'spell') for (const t of [].concat(targets)) { const e = B.en[t]; if (e && e.cx !== undefined) { heroFx('fx_orb', head, [e.cx, e.cy], 250, 330); heroFx('fx_burst', [e.cx, e.cy], null, 560, 420); } }
+  }
+}
+function drawHero(now) {
+  const hs = myHd(); if (!hs) return;
+  let uiTop = H - 60;
+  try { const r = $('bui').getBoundingClientRect(), g = G.getBoundingClientRect(); if (r.height && g.width) uiTop = (r.top - g.top) * W / g.width; } catch { }
+  B.hy = Math.min(B.hy || 1e9, uiTop - 3);   // feste Höhe, auch wenn das Befehlsfenster wächst
+  const k = 1.55, fx = Math.round(W * 0.2), fy = Math.min(H - 4, B.hy);
+  B.hp0 = [fx, fy];
+  const a = B.ha; let anim = 'attack', i = 0, bob = Math.sin(now / 500) * 0.6;
+  if (a) {
+    const n = hs.m.a[a.k].length, j = Math.floor((now - a.t0) / HERO_DUR[a.k]);
+    if (j < n || a.k === 'death') { anim = a.k; i = Math.min(j, n - 1); bob = 0; } else B.ha = null;
+  }
+  x.fillStyle = '#0005'; x.beginPath(); x.ellipse(fx, fy, 9, 2.5, 0, 0, 7); x.fill();
+  // Effekte hinter der Figur (Kreis), dann Figur, dann Geschosse/Explosionen
+  const fxs = (B.hfx || []).filter(e => now - e.t0 < e.dur); B.hfx = fxs;
+  const fxFrame = e => Math.min(3, Math.floor((now - e.t0) / e.dur * 4));
+  for (const e of fxs) if (now >= e.t0 && e.k === 'fx_circle') hdDraw(x, hs, e.k, fxFrame(e), e.from[0], e.from[1], 1.4, false, true);
+  hdDraw(x, hs, anim, i, fx, fy + bob, k);
+  for (const e of fxs) {
+    if (now < e.t0 || e.k === 'fx_circle') continue;
+    const p = (now - e.t0) / e.dur;
+    if (e.k === 'fx_orb') hdDraw(x, hs, e.k, fxFrame(e), e.from[0] + (e.to[0] - e.from[0]) * p, e.from[1] + (e.to[1] - e.from[1]) * p, 0.8, e.to[0] < e.from[0], true);
+    else hdDraw(x, hs, e.k, fxFrame(e), e.from[0], e.from[1], 1.0, false, true);
+  }
+}
 function hitEnemy(i, d) { const e = B.en[i]; if (!e) return; e.fl = performance.now(); e.shown = Math.max(0, e.shown - d); B.pops.push({ t: i, v: d, c: '#fff', t0: performance.now() }); }
-function hitMe(d) { B.me = { ...B.me, hp: Math.max(0, B.me.hp - d) }; B.shake = performance.now(); B.pops.push({ t: 'p', v: d, c: '#ff6b6b', t0: performance.now() }); renderStat(); }
+function hitMe(d) { heroAnim('hit'); B.me = { ...B.me, hp: Math.max(0, B.me.hp - d) }; B.shake = performance.now(); B.pops.push({ t: 'p', v: d, c: '#ff6b6b', t0: performance.now() }); renderStat(); }
 function battleEnd(end) {
   B.closing = true;
   let lines = [];
@@ -1084,10 +1151,11 @@ function drawBattle(t) {
       if (f.k === 'spc') { x.strokeStyle = '#ffd86b'; x.lineWidth = 3; x.beginPath(); x.arc(e.cx, e.cy, 8 + k * 26, k * 6, k * 6 + 4); x.stroke(); }
     }
   }
+  drawHero(now);
   B.pops = B.pops.filter(p => now - p.t0 < 900);
   for (const p of B.pops) {
     const k = (now - p.t0) / 900, e = p.t === 'p' ? null : B.en[p.t];
-    const X = e ? e.cx : W / 2, Y = (e ? e.cy - 18 : 200) - k * 14;
+    const hp0 = !e && myHd() && B.hp0, X = e ? e.cx : hp0 ? hp0[0] : W / 2, Y = (e ? e.cy - 18 : hp0 ? hp0[1] - 52 : 200) - k * 14;
     x.font = '8px "Press Start 2P"'; x.textAlign = 'center'; x.fillStyle = '#000'; x.fillText(p.v, X + 1, Y + 1); x.fillStyle = p.c; x.fillText(p.v, X, Y);
   }
   if (B.shake && now - B.shake < 300) { const a = Math.sin((now - B.shake) / 30) * 3; G.style.transform = `translateX(${a}px)`; } else G.style.transform = '';
@@ -1106,7 +1174,9 @@ function drawTitle(t) {
   if (preview) {
     const fr = Math.floor(t / 400) % 2 ? 1 : 2;
     x.fillStyle = '#0006'; x.beginPath(); x.ellipse(cx, cy + 66, 16, 4, 0, 0, 7); x.fill();
-    x.drawImage(charSprite(palFor({ col: 200, cls: preview.cls, sex: preview.sex }), 'd', fr), cx - 18, cy, 36, 51);
+    const pp = palFor({ col: 200, cls: preview.cls, sex: preview.sex }), hs = hdFor(pp);
+    if (hs) hdDraw(x, hs, 'idle_d', Math.floor(t / 450), cx, cy + 64, 2.3);
+    else x.drawImage(charSprite(pp, 'd', fr), cx - 18, cy, 36, 51);
   } else { x.fillStyle = '#100c26'; x.fillRect(cx - 6, cy + 40, 12, 70); x.beginPath(); x.moveTo(cx - 10, cy + 42); x.lineTo(cx, cy + 22); x.lineTo(cx + 10, cy + 42); x.fill(); x.fillStyle = '#ffd86b'; x.fillRect(cx - 2, cy + 55, 4, 5); }
 }
 function loop(t) {
