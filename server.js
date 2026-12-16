@@ -227,6 +227,7 @@ async function startCharge(p, req) {
     engine.tx(p, { t: 'sign', id, doc, label: req.label, price: price.toString(), fee: BUY_FEE.toString(), total: total.toString() });
   } catch (e) { toast('Kauf nicht möglich: ' + String(e.message || e).slice(0, 120)); }
 }
+const canon = v => Array.isArray(v) ? '[' + v.map(canon).join(',') + ']' : v && typeof v === 'object' ? '{' + Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + canon(v[k])).join(',') + '}' : JSON.stringify(v);
 let ab = null;
 async function aminoKit() {
   if (!ab) {
@@ -250,8 +251,12 @@ async function finishSign(c, m) {
   if (m.cancel) return c.send({ t: 'buy_res', ok: false, err: 'Kauf abgebrochen.' });
   const s = m.signed, sig = m.sig, d = ps.doc;
   try {
-    if (!s || !sig || !sig.pub_key || JSON.stringify(s.msgs) !== JSON.stringify(d.msgs) || s.chain_id !== d.chain_id
-      || s.account_number !== d.account_number || s.sequence !== d.sequence || s.memo !== d.memo) throw new Error('Die unterschriebenen Daten passen nicht zum Kauf.');
+    // Keplr liefert die Felder sortiert zurück – deshalb unabhängig von der Reihenfolge vergleichen
+    const bad = !s || !sig || !sig.pub_key ? 'Signatur fehlt'
+      : canon(s.msgs) !== canon(d.msgs) ? 'msgs' : String(s.chain_id) !== d.chain_id ? 'chain_id'
+      : String(s.account_number) !== d.account_number ? 'account_number' : String(s.sequence) !== d.sequence ? 'sequence'
+      : (s.memo || '') !== d.memo ? 'memo' : null;
+    if (bad) { console.error('Kauf: Abweichung bei', bad, JSON.stringify({ erwartet: bad === 'msgs' ? d.msgs : d[bad], erhalten: s && (bad === 'msgs' ? s.msgs : s[bad]) }).slice(0, 600)); throw new Error('Die unterschriebenen Daten passen nicht zum Kauf (' + bad + ').'); }
     c.send({ t: 'toast', text: 'Zahlung wird bestätigt …' });
     const r = await broadcast(await buildAminoTx(s, sig));
     if (!r.ok) throw new Error('Die Zahlung ist noch nicht bestätigt (Tx ' + r.hash.slice(0, 10) + '…). Prüfe später deine Wallet.');
