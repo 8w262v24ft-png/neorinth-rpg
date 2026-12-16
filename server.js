@@ -31,8 +31,25 @@ const TEST_LOGIN = E.INSECURE_TEST_LOGIN === '1' && !E.RENDER;     // nur für l
 if (TEST_LOGIN) console.warn('!!! INSECURE_TEST_LOGIN aktiv – nur lokal verwenden !!!');
 
 // ---------------- Speicher ----------------
-let db = { acc: {}, day: { d: '', n: 0 } };
-try { db = JSON.parse(fs.readFileSync(FILE, 'utf8')); } catch { /* neuer Start */ }
+// Mit DATABASE_URL (z. B. kostenlose Postgres-Datenbank bei Neon) bleibt alles über Neustarts erhalten,
+// sonst wird in eine Datei geschrieben (auf dem kostenlosen Render-Plan nicht dauerhaft).
+let db = { acc: {}, day: { d: '', n: 0 } }, pool = null;
+if (E.DATABASE_URL) {
+  try {
+    const { default: pg } = await import('pg');
+    pool = new pg.Pool({ connectionString: E.DATABASE_URL, max: 3, ssl: E.DATABASE_URL.includes('localhost') ? false : { rejectUnauthorized: true } });
+    await pool.query('CREATE TABLE IF NOT EXISTS neo_state (id text PRIMARY KEY, data jsonb NOT NULL, updated timestamptz NOT NULL DEFAULT now())');
+    const r = await pool.query('SELECT data FROM neo_state WHERE id = $1', ['main']);
+    if (r.rows[0]) db = r.rows[0].data;
+    console.log('Datenbank verbunden, ' + Object.keys(db.heroes || {}).length + ' Helden geladen');
+  } catch (e) {
+    // lieber abbrechen als mit leeren Daten weiterzumachen und gespeicherte Helden zu überschreiben
+    console.error('Datenbank nicht erreichbar:', e.message); process.exit(1);
+  }
+} else {
+  try { db = JSON.parse(fs.readFileSync(FILE, 'utf8')); } catch { /* neuer Start */ }
+  console.log('Kein DATABASE_URL gesetzt: Spielstände liegen in ' + FILE);
+}
 db.day = db.day || { d: '', n: 0 }; db.heroes = db.heroes || {}; db.wallets = db.wallets || {};
 const MAX_HEROES = 6;
 // Umstellung: früher ein Held pro Wallet (db.acc) – jetzt bis zu 6 Helden pro Wallet
@@ -44,14 +61,24 @@ for (const [addr, a] of Object.entries(db.acc || {})) {
 }
 delete db.acc;
 const cur = addr => { const w = db.wallets[addr]; return w && w.active ? db.heroes[w.active] : null; };   // aktiver Held einer Wallet
-let dirty = false;
+let dirty = false, saving = null;
 function save() {
-  if (!dirty) return; dirty = false;
+  if (!dirty) return saving;
+  if (pool) {
+    if (saving) return saving;                     // läuft schon, nächster Durchgang speichert den Rest
+    dirty = false;
+    const snap = JSON.stringify(db);
+    saving = pool.query('INSERT INTO neo_state (id, data, updated) VALUES ($1, $2, now()) ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, updated = now()', ['main', snap])
+      .catch(e => { dirty = true; console.error('Speichern fehlgeschlagen:', e.message); })
+      .finally(() => { saving = null; });
+    return saving;
+  }
+  dirty = false;
   try { fs.writeFileSync(FILE + '.tmp', JSON.stringify(db)); fs.renameSync(FILE + '.tmp', FILE); }
   catch (e) { dirty = true; console.error('Speichern fehlgeschlagen:', e.message); }
 }
 setInterval(save, 5000);
-for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => { save(); process.exit(0); });
+for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, async () => { try { await saving; dirty = true; await save(); } catch { } process.exit(0); });
 
 // ---------------- Engine ----------------
 const engine = new S.Engine({

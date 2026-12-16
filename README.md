@@ -9,7 +9,7 @@ Multiplayer-Rollenspiel im Stil klassischer SNES-RPGs mit Keplr-Login und Belohn
 ## Helden
 - Nach dem Keplr-Login wählt man einen Helden oder erschafft einen neuen: Name, Klasse (Krieger, Magier, Priester, Schurke) und Held oder Heldin.
 - Bis zu 6 Helden pro Wallet. Jeder Name existiert nur einmal im ganzen Spiel. Helden lassen sich löschen (offene Beute wird vorher ausgezahlt) und im Menü wechseln.
-- Helden werden auf dem Server gespeichert (`DATA_FILE`). Ohne Persistent Disk sind sie nach jedem Neustart oder Deploy weg.
+- Helden werden dauerhaft in einer Postgres-Datenbank gespeichert, sobald `DATABASE_URL` gesetzt ist (z. B. kostenlos bei Neon). Ohne sie landen sie in einer Datei, die auf dem kostenlosen Render-Plan bei jedem Neustart verloren geht.
 
 ## NEORINTH als Spielwährung
 - Das Geld liegt immer in der Wallet des Spielers. Das Spiel zeigt den Kontostand direkt von der Chain an.
@@ -22,6 +22,7 @@ Multiplayer-Rollenspiel im Stil klassischer SNES-RPGs mit Keplr-Login und Belohn
 | Name | Bedeutung | Standard |
 |---|---|---|
 | `MNEMONIC` | Wörter der Spiel-Wallet (geheim) | – |
+| `DATABASE_URL` | Postgres-Verbindung für dauerhafte Spielstände (geheim) | – |
 | `DATA_FILE` | Spielstände auf einem Persistent Disk, z. B. `/data/data.json` | `./data.json` |
 | `EARN_CAP_DAY` | Monster-Beute pro Wallet und Tag in Münzen | `1000` |
 | `LOOT_MIN` | Beute ab dieser Menge auszahlen (Münzen) | `1` |
