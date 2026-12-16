@@ -358,6 +358,7 @@ class Engine {
     this.tx(p, { t: 'map', m: p.map, x: p.x, y: p.y, d: p.d, blk: p.blk, players: this.others(p) });
     this.bmap(p.map, { t: 'pj', p: this.pub(p) }, p.id);
     this.dirty(p);
+    this.ev('map', p);
   }
   give(p, c) {
     const a = p.acc, got = [];
@@ -369,8 +370,8 @@ class Engine {
     if (!over && S.tile(p.map, x, y) === 'c') { const D = S.DIRS[p.d]; return this.bump(p, x + D[0], y + D[1], true); }
     const ch = S.tile(p.map, x, y), k = x + ',' + y, a = p.acc, f = a.flags, M = S.MAPS[p.map];
     const say = text => this.tx(p, { t: 'dlg', text });
-    if (ch === 'I') { p.ui = 'inn'; return this.tx(p, { t: 'inn', price: S.innPrice(a.lv) }); }
-    if (ch === 'S' || ch === 'W') { p.ui = ch; return this.tx(p, { t: 'shop', name: S.SHOPS[ch].name, items: S.SHOPS[ch].items }); }
+    if (ch === 'I') { p.ui = 'inn'; this.ev('shop', p); return this.tx(p, { t: 'inn', price: S.innPrice(a.lv) }); }
+    if (ch === 'S' || ch === 'W') { p.ui = ch; this.ev('shop', p); return this.tx(p, { t: 'shop', name: S.SHOPS[ch].name, items: S.SHOPS[ch].items }); }
     if (ch === 'N' || ch === 'Q') return say(M.talk[k] || 'Schönes Wetter heute.');
     if (ch === 'C') {
       const ck = p.map + ':' + k; f.chests = f.chests || {};
@@ -397,18 +398,29 @@ class Engine {
   on_inn(p) {
     if (p.ui !== 'inn' || this.busy(p)) return;
     const a = p.acc, price = S.innPrice(a.lv), s = S.stats(a);
-    if (a.gold < price) return this.tx(p, { t: 'toast', text: 'Nicht genug Gold.' });
-    a.gold -= price; a.hp = s.mhp; a.mp = s.mmp; this.dirty(p);
+    if (this.o.charge && !a.guest) return this.o.charge(p, { kind: 'inn', price, label: 'Übernachtung' });
+    if (a.gold < price) return this.tx(p, { t: 'toast', text: 'Nicht genug Guthaben.' });
+    a.gold -= price; this.grant(p, { kind: 'inn' });
+  }
+  // Kauf ausführen – sofort (Gäste/Vorschau) oder nach bestätigter Zahlung auf der Chain
+  grant(p, req) {
+    const a = p.acc;
+    if (req.kind === 'inn') {
+      const s = S.stats(a); a.hp = s.mhp; a.mp = s.mmp;
+      this.tx(p, { t: 'dlg', text: 'Du schläfst tief und fest. HP und MP sind wieder voll.' });
+    } else if (req.kind === 'buy') {
+      a.inv[req.i] = (a.inv[req.i] || 0) + 1;
+      this.tx(p, { t: 'toast', text: S.ITEMS[req.i].n + ' gekauft.' });
+    }
+    this.dirty(p);
     this.tx(p, { t: 'me', me: this.me(p) });
-    this.tx(p, { t: 'dlg', text: 'Du schläfst tief und fest. HP und MP sind wieder voll.' });
   }
   on_buy(p, m) {
     if (this.busy(p) || !S.SHOPS[p.ui] || !S.SHOPS[p.ui].items.includes(m.i)) return;
     const it = S.ITEMS[m.i], a = p.acc;
-    if (a.gold < it.price) return this.tx(p, { t: 'toast', text: 'Nicht genug Gold.' });
-    a.gold -= it.price; a.inv[m.i] = (a.inv[m.i] || 0) + 1; this.dirty(p);
-    this.tx(p, { t: 'me', me: this.me(p) });
-    this.tx(p, { t: 'toast', text: it.n + ' gekauft.' });
+    if (this.o.charge && !a.guest) return this.o.charge(p, { kind: 'buy', i: m.i, price: it.price, label: it.n });
+    if (a.gold < it.price) return this.tx(p, { t: 'toast', text: 'Nicht genug Guthaben.' });
+    a.gold -= it.price; this.grant(p, { kind: 'buy', i: m.i });
   }
   on_use(p, m) {
     if (this.busy(p)) return;
@@ -671,7 +683,7 @@ class Engine {
       if (!it || it.trade === false || n === null || !(a.inv[k] >= n)) return null;
       out[k] = n;
     }
-    const g = clampInt(m.g === undefined ? 0 : m.g, 0, a.gold);
+    const g = this.o.noTradeGold ? 0 : clampInt(m.g === undefined ? 0 : m.g, 0, a.gold);
     if (g === null) return null;
     return { i: out, g };
   }

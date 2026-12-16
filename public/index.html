@@ -30,7 +30,10 @@ button:disabled{color:#7f86b8}
 .bar{display:inline-block;vertical-align:middle;position:relative;height:calc(var(--u)*4);width:calc(var(--u)*30);background:#0007;border:calc(var(--u)*.5) solid #fff8;border-radius:calc(var(--u)*1)}
 .bar i{position:absolute;left:0;top:0;bottom:0;border-radius:calc(var(--u)*.5)}
 .lbl{font-size:.8em;color:var(--dim)}
-#gold{color:var(--gold)}
+#gold{color:var(--gold);white-space:nowrap}
+#gold span{font-size:.85em}
+#hud .bar{width:calc(var(--u)*20)}
+#hud .nm{min-width:calc(var(--u)*30)!important}
 #loc{position:absolute;left:50%;top:calc(var(--u)*30);transform:translateX(-50%);font-size:1.3em;padding:calc(var(--u)*2) calc(var(--u)*8);white-space:nowrap;transition:opacity .6s}
 #chatfeed{position:absolute;left:calc(var(--u)*4);top:calc(var(--u)*24);right:calc(var(--u)*40);pointer-events:none;font-size:.95em;text-shadow:0 0 calc(var(--u)*1) #000,0 0 calc(var(--u)*1) #000}
 #chatfeed div{transition:opacity 1s}
@@ -128,6 +131,16 @@ function fit() { const w = Math.min(innerWidth, innerHeight * 9 / 16); G.style.w
 addEventListener('resize', fit); fit();
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmtN = n => (n / 1000).toFixed(3).replace('.', ',');
+// genaue Beträge in Basiseinheiten (18 Nachkommastellen) – ohne Rundungsfehler
+function fmtB(v, short) {
+  const D = BigInt((cfg && cfg.decimals) || 18), U = 10n ** D; v = BigInt(v);
+  const i = v / U, f = (v % U).toString().padStart(Number(D), '0');
+  if (short) return i.toString() + ',' + f.slice(0, 3);
+  const t = f.replace(/0+$/, ''); return i.toString() + ',' + (t.length < 3 ? t.padEnd(3, '0') : t);
+}
+const coinBase = n => BigInt(n) * BigInt((cfg && cfg.coin) || '1000000000000000');
+const walletMode = () => online && me && !me.guest;
+let chainBal = null, myAddr = '', lootSending = 0;
 const TOK = () => (cfg && cfg.token) || 'NEORINTH';
 const hash = (a, b, c) => { let h = (a * 374761393 + b * 668265263 + (c || 0) * 2147483647) | 0; h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 
@@ -358,7 +371,7 @@ let B = null; // Kampf
 // ===================== Netzwerk =====================
 function send(o) { if (net) net.send(o); }
 function onMsg(m) {
-  const instant = ['chat', 'toast', 'wallet', 'wtx', 'trade_inv', 'duel_inv', 'kicked', 'fatal', 'bturn', 'bwait', 'battle', 'trade_open', 'trade_st', 'trade_end', 'rank', 'needname', 'init'];
+  const instant = ['chat', 'toast', 'wallet', 'bal', 'loot', 'sign', 'buy_res', 'trade_inv', 'duel_inv', 'kicked', 'fatal', 'bturn', 'bwait', 'battle', 'trade_open', 'trade_st', 'trade_end', 'rank', 'needname', 'init'];
   if ((mode === 'battle' || (B && B.closing)) && !instant.includes(m.t)) { holdQ.push(m); return; }
   handle(m);
 }
@@ -387,7 +400,10 @@ function handle(m) {
     case 'trade_end': endTrade(m); break;
     case 'rank': showRank(m); break;
     case 'wallet': openWallet(m); break;
-    case 'wtx': gotWtx(m); break;
+    case 'bal': chainBal = m.amount; hud(); if (panelKind === 'shop' || panelKind === 'inn') refreshPanel(); break;
+    case 'loot': gotLoot(m); break;
+    case 'sign': signBuy(m); break;
+    case 'buy_res': closeModal(); if (!m.ok) toast(m.err); break;
     case 'needname': askName(m.err); break;
     case 'kicked': case 'fatal': net = null; showTitleMsg(m.text); break;
   }
@@ -442,7 +458,7 @@ async function keplrLogin() {
       bech32Config: { bech32PrefixAccAddr: p, bech32PrefixAccPub: p + 'pub', bech32PrefixValAddr: p + 'valoper', bech32PrefixValPub: p + 'valoperpub', bech32PrefixConsAddr: p + 'valcons', bech32PrefixConsPub: p + 'valconspub' },
       currencies: [cur], feeCurrencies: [{ ...cur, gasPriceStep: { low: 0.025, average: 0.025, high: 0.04 } }], stakeCurrency: cur });
     await k.enable(cfg.chainId);
-    const addr = (await k.getKey(cfg.chainId)).bech32Address;
+    const addr = (await k.getKey(cfg.chainId)).bech32Address; myAddr = addr;
     const { nonce } = await (await fetch('/api/nonce')).json();
     const sg = await k.signArbitrary(cfg.chainId, addr, 'Neorinth Login ' + nonce);
     const r = await fetch('/api/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ address: addr, nonce, pubKey: sg.pub_key.value, signature: sg.signature }) });
@@ -479,7 +495,9 @@ function hud() {
   $('hname').textContent = me.name + ' Lv' + me.lv;
   $('hhp').style.width = Math.max(0, me.hp / me.mhp * 100) + '%';
   $('hmp').style.width = Math.max(0, me.mp / me.mmp * 100) + '%';
-  $('gold').textContent = '◈ ' + fmtN(me.gold);
+  const g = $('gold');
+  if (walletMode()) g.innerHTML = '◈ ' + (chainBal === null ? '…' : fmtB(chainBal, true)) + (me.gold > 0 ? ' <span style="color:#7dff9a">+' + fmtN(me.gold) + '</span>' : '');
+  else g.textContent = '◈ ' + fmtN(me.gold);
 }
 const uiOpen = () => !$('dlg').classList.contains('hidden') || !$('panel').classList.contains('hidden') || !$('modal').classList.contains('hidden');
 function tryStep(d) {
@@ -581,8 +599,6 @@ function closeModal() { $('modal').classList.add('hidden'); }
 
 const ACTIONS = {
   status: () => openStatus(), items: () => openItems(), players: () => openPlayers(), rank: () => send({ t: 'rank' }), wallet: () => online ? send({ t: 'wallet' }) : openWallet(null), help: () => openHelp(),
-  copy: () => { try { navigator.clipboard.writeText(walletAddr); toast('Adresse kopiert.'); } catch { toast('Kopieren nicht möglich. Bitte manuell markieren.'); } },
-  wd: () => { const v = parseFloat(($('wdIn').value || '').replace(',', '.')); const n = Math.round(v * 1000); if (!(n > 0)) return toast('Bitte einen Betrag eingeben.'); send({ t: 'withdraw', n }); },
   use: v => send({ t: 'use', i: v }),
   buy: v => send({ t: 'buy', i: v }),
   trade: v => { send({ t: 'trade_req', to: v }); closePanel(); },
@@ -640,41 +656,63 @@ function showRank(m) {
   const pv = m.pvp.map((r, i) => `<div class="row"><span>${i + 1}. ${esc(r[0])}</span><span>${r[1]} : ${r[2]}</span></div>`).join('') || '<p>Noch keine Duelle.</p>';
   panel('RANGLISTE', '<p class="lbl">Höchste Level</p>' + lv + '<p class="lbl">Duelle (Siege : Niederlagen)</p>' + pv, [['Zurück', openMenu]], 'rank');
 }
-let walletAddr = '';
 function openWallet(m) {
-  if (!m) return panel('WALLET', `<p>In der Vorschau gibt es kein ${TOK()}-Guthaben. Online sammelst du ${TOK()} von Monstern, kaufst damit ein und kannst es in deine Wallet auszahlen.</p>`, [['Zurück', openMenu]], 'wallet');
-  walletAddr = m.addr || '';
-  const hist = (m.hist || []).map(h => `<p>${h.k === 'in' ? '⬇ Einzahlung' : '⬆ Auszahlung'} ${fmtN(h.n)} ${TOK()}<br><span class="mini">Tx ${esc(String(h.tx).slice(0, 16))}…</span></p>`).join('');
-  const body = `<div class="row"><span>Guthaben im Spiel</span><span>${fmtN(m.bal)} ${TOK()}</span></div>
-    <p class="mini">Heute noch aus Monster-Beute: ${fmtN(m.earnLeft)} ${TOK()}</p>` +
-    (m.ok ? `<p class="lbl">Einzahlen</p><p>Sende ${TOK()} von deiner verbundenen Wallet an die Spiel-Wallet. Nach etwa einer Minute ist es in deinem Beutel.</p>
-    <p class="mini" style="word-break:break-all">${esc(walletAddr)}</p><button data-a="copy">Adresse kopieren</button>
-    <p class="lbl">Auszahlen</p><p class="mini">Mindestens ${fmtN(m.min)}, heute noch ${fmtN(m.left)} ${TOK()}.</p>
-    <div class="row"><input id="wdIn" inputmode="decimal" placeholder="Betrag, z. B. 0,5"><button data-a="wd">Auszahlen</button></div>`
-    : `<p>${esc(m.reason)}</p>`) + (hist ? '<p class="lbl">Verlauf</p>' + hist : '');
-  panel('WALLET · ' + TOK(), body, [['Zurück', openMenu]], 'wallet');
+  if (!m) return panel('WALLET', `<p>In der Vorschau gibt es kein echtes ${TOK()}. Online bezahlst du direkt aus deiner Keplr-Wallet, und Monster-Beute landet dort.</p>`, [['Zurück', openMenu]], 'wallet');
+  if (m.guest) return panel('WALLET', `<p>Gäste spielen mit Spielgeld. Verbinde deine Keplr-Wallet, um mit echtem ${TOK()} zu bezahlen und Beute zu erhalten.</p>`, [['Zurück', openMenu]], 'wallet');
+  if (m.bal !== null) chainBal = m.bal;
+  const hist = (m.hist || []).map(h => h.k === 'buy'
+    ? `<p>⬆ ${esc(h.label)}: −${fmtB(h.total)} ${TOK()}<br><span class="mini">Tx ${esc(String(h.tx).slice(0, 16))}…</span></p>`
+    : `<p>⬇ Beute: +${fmtN(h.n)} ${TOK()}<br><span class="mini">Tx ${esc(String(h.tx).slice(0, 16))}…</span></p>`).join('');
+  panel('WALLET · ' + TOK(), `
+    <div class="row"><span>Kontostand</span><span>${chainBal === null ? 'nicht abrufbar' : fmtB(chainBal)}</span></div>
+    <div class="row"><span>Beute unterwegs</span><span style="color:#7dff9a">+${fmtN(m.loot)}</span></div>
+    <p class="mini">Beute wird an deine Wallet ausgezahlt, sobald du einen Händler, den Schmied oder das Gasthaus ansprichst, oder wenn du das Spiel verlässt. Heute kannst du noch ${fmtN(m.earnLeft)} ${TOK()} erbeuten.</p>
+    ${m.ready ? '' : '<p>Die Spiel-Wallet ist noch nicht eingerichtet. Käufe und Beute-Auszahlungen gehen erst danach.</p>'}
+    ${hist ? '<p class="lbl">Verlauf</p>' + hist : ''}`, [['Aktualisieren', () => send({ t: 'wallet' })], ['Zurück', openMenu]], 'wallet');
 }
-function gotWtx(m) {
-  if (m.ok) showDlg('Auszahlung von ' + m.amount + (m.pending ? ' gesendet, die Bestätigung läuft noch.' : ' ist in deiner Wallet!'));
-  else toast('Auszahlung nicht möglich: ' + m.err);
+function gotLoot(m) {
+  if (m.sending) { lootSending = m.n; toast('Deine Beute (' + m.amount + ') wird an deine Wallet ausgezahlt …'); }
+  else if (m.ok) { lootSending = 0; toast('Beute ausgezahlt: ' + m.amount + (m.pending ? ' (Bestätigung läuft)' : '')); }
+  else { lootSending = 0; toast('Beute-Auszahlung fehlgeschlagen: ' + m.err); }
   if (panelKind === 'wallet') send({ t: 'wallet' });
+  hud();
+}
+// Kauf: Keplr unterschreibt die Überweisung an die Spiel-Wallet, der Server sendet sie ab
+async function signBuy(m) {
+  closePanel();
+  showModal(`${m.label}\nPreis: ${fmtB(m.price)} ${TOK()}\nGebühr: ${fmtB(m.fee)} ${TOK()}\nGesamt: ${fmtB(m.total)} ${TOK()}\n\nBitte in Keplr bestätigen …`, []);
+  $('modal').style.whiteSpace = 'pre-line';
+  try {
+    const k = window.keplr; if (!k) throw new Error('Keplr nicht gefunden');
+    const r = await k.signAmino(cfg.chainId, myAddr, m.doc, { preferNoSetFee: true, preferNoSetMemo: true });
+    showModal(`${m.label}\nZahlung wird auf der Chain bestätigt …`, []);
+    send({ t: 'signed', id: m.id, signed: r.signed, sig: r.signature });
+  } catch (e) { send({ t: 'signed', id: m.id, cancel: true }); closeModal(); toast('Kauf abgebrochen.'); }
+}
+function priceInfo(coins) {
+  if (!walletMode()) return { label: fmtN(coins), detail: '', can: me.gold >= coins };
+  const p = coinBase(coins), f = BigInt(cfg.buyFee || '0'), t = p + f;
+  const have = chainBal === null ? null : BigInt(chainBal) + coinBase(me.gold + lootSending);
+  return { label: fmtN(coins), detail: `inkl. Gebühr genau ${fmtB(t)}`, can: have === null || have >= t };
 }
 function openHelp() {
   panel('HILFE', `<p>Steuerkreuz: laufen. Laufe gegen Bewohner, Truhen, Hebel oder Türen, um sie zu benutzen.</p>
     <p>In Wiesen und in der Moosgrotte lauern Monster. Kämpfe sind rundenbasiert.</p>
     <p>IP füllt sich, wenn du Schaden nimmst. Bei 100 IP kannst du einen Spezialangriff auf alle Gegner einsetzen.</p>
     <p>Moosgrotte: Hebel, Schlüssel und ein Steinblock auf einer Bodenplatte öffnen den Weg. Steckt der Block fest, verlasse die Grotte und komm zurück.</p>
-    <p>Die Währung ist ${TOK()}: Monster lassen es fallen, Händler und Gasthaus wollen es haben. Unter »Wallet« zahlst du ein und aus.</p>
+    <p>Die Währung ist ${TOK()}: Monster lassen es fallen, Händler und Gasthaus wollen es haben. Mit verbundener Wallet bezahlst du direkt aus Keplr. Beute siehst du oben grün, sie wird beim nächsten Händler ausgezahlt.</p>
     <p>Händler, Schmied und Gasthaus findest du in den Häusern von Elmsfeld. Sprich sie über die Theke an.</p>
-    <p>Wirst du besiegt, erwachst du im Gasthaus und verlierst ein Zehntel deines Guthabens.</p>`, [['Zurück', openMenu]], 'help');
+    <p>Wirst du besiegt, erwachst du im Gasthaus und verlierst ein Zehntel deiner noch nicht ausgezahlten Beute.</p>`, [['Zurück', openMenu]], 'help');
 }
 function openShop(m) {
-  const rows = m.items.map(k => { const it = S.ITEMS[k]; const eq = me.wpn === k || me.arm === k; return `<div class="row"><span>${esc(it.n)}<br><span class="mini">${esc(it.d)}${eq ? ' · ausgerüstet' : ''}${me.inv[k] ? ' · im Beutel: ' + me.inv[k] : ''}</span></span><button data-a="buy" data-v="${k}" ${me.gold < it.price ? 'disabled' : ''}>${fmtN(it.price)}</button></div>`; }).join('');
-  panel(m.name.toUpperCase(), `<p class="mini">Preise in ${TOK()} · Dein Guthaben: ${fmtN(me.gold)}</p>` + rows + '<p class="mini">Gekaufte Ausrüstung legst du im Menü unter »Gegenstände« an.</p>', [['Fertig', closePanel]], 'shop', m);
+  const rows = m.items.map(k => { const it = S.ITEMS[k], eq = me.wpn === k || me.arm === k, pi = priceInfo(it.price); return `<div class="row"><span>${esc(it.n)}<br><span class="mini">${esc(it.d)}${eq ? ' · ausgerüstet' : ''}${me.inv[k] ? ' · im Beutel: ' + me.inv[k] : ''}${pi.detail ? '<br>' + pi.detail : ''}</span></span><button data-a="buy" data-v="${k}" ${pi.can ? '' : 'disabled'}>${pi.label}</button></div>`; }).join('');
+  const head = walletMode() ? `<p class="mini">Preise in ${TOK()}. Du bezahlst direkt aus deiner Wallet und bestätigst in Keplr.<br>Kontostand: ${chainBal === null ? '…' : fmtB(chainBal)}${me.gold + lootSending > 0 ? ' · Beute wird gerade ausgezahlt: +' + fmtN(me.gold + lootSending) : ''}</p>` : `<p class="mini">Preise in ${TOK()} · Spielgeld: ${fmtN(me.gold)}</p>`;
+  panel(m.name.toUpperCase(), head + rows + '<p class="mini">Gekaufte Ausrüstung legst du im Menü unter »Gegenstände« an.</p>', [['Fertig', closePanel]], 'shop', m);
 }
 function openInn(m) {
-  panel('GASTHAUS', `<p>„Willkommen, Reisende! Eine Nacht kostet ${fmtN(m.price)} ${TOK()}."</p><p class="mini">HP ${me.hp}/${me.mhp} · MP ${me.mp}/${me.mmp} · Guthaben ${fmtN(me.gold)}</p>`,
-    [['Übernachten', () => { send({ t: 'inn' }); closePanel(); }, me.gold < m.price], ['Nein danke', closePanel]], 'inn', m);
+  const pi = priceInfo(m.price);
+  panel('GASTHAUS', `<p>„Willkommen, Reisende! Eine Nacht kostet ${fmtN(m.price)} ${TOK()}."</p><p class="mini">${pi.detail ? pi.detail + ' ' + TOK() + '<br>' : ''}HP ${me.hp}/${me.mhp} · MP ${me.mp}/${me.mmp}</p>`,
+    [['Übernachten', () => { send({ t: 'inn' }); closePanel(); }, !pi.can], ['Nein danke', closePanel]], 'inn', m);
 }
 // Chat
 function addChat(m) {
@@ -718,9 +756,7 @@ function renderTrade() {
   panel('HANDEL MIT ' + trade.name.toUpperCase(), `
     <p class="lbl">${esc(trade.name)} bietet ${trade.okTheirs ? '✔' : ''}</p><p>${fmt(trade.theirs)}</p>
     <p class="lbl">Du bietest ${trade.okMine ? '✔' : ''}</p><p>${fmt(trade.mine)}</p>
-    <div class="row"><span>${TOK()} <span class="mini">(${fmtN(me.gold)})</span></span></div>
-    <div class="row"><span class="cnt"><button data-a="tgold" data-v="-100">−0,1</button><button data-a="tgold" data-v="-10">−0,01</button><b>${fmtN(trade.mine.g)}</b><button data-a="tgold" data-v="10">+0,01</button><button data-a="tgold" data-v="100">+0,1</button></span></div>
-    ${inv}<p class="mini">Ändert jemand sein Angebot, müssen beide erneut bestätigen.</p>`,
+    ${inv}<p class="mini">${TOK()} schickst du einander direkt über Keplr.</p><p class="mini">Ändert jemand sein Angebot, müssen beide erneut bestätigen.</p>`,
     [['Bestätigen', () => send({ t: 'trade_ok' }), trade.okMine || !!offerT], ['Abbrechen', () => send({ t: 'trade_cancel' })]], 'trade');
 }
 function endTrade(m) { trade = null; closePanel(); showDlg(m.why); }
@@ -821,12 +857,13 @@ function battleEnd(end) {
   let lines = [];
   if (end.pvp) lines.push(end.r === 'win' ? 'Du hast das Duell gegen ' + esc(end.opp) + ' gewonnen!' : 'Du hast das Duell gegen ' + esc(end.opp) + ' verloren.', end.why ? esc(end.why) : '');
   else if (end.r === 'win') {
-    lines.push(end.boss ? 'Der Grottenwächter zerfällt zu Staub!' : 'Sieg!', 'Du erhältst ' + end.xp + ' EXP und ' + fmtN(end.gold) + ' ' + TOK() + '.');
+    lines.push(end.boss ? 'Der Grottenwächter zerfällt zu Staub!' : 'Sieg!', 'Du erhältst ' + end.xp + ' EXP' + (end.gold ? ' und ' + fmtN(end.gold) + ' ' + TOK() : '') + '.');
+    if (walletMode() && end.gold) lines.push('<span class="mini">Beute gesamt: +' + fmtN(me.gold) + ' ' + TOK() + '. Sie wird beim nächsten Händler an deine Wallet ausgezahlt.</span>');
     if (end.capped) lines.push('<span class="mini">Tageslimit für Beute erreicht. Morgen gibt es wieder ' + TOK() + '.</span>');
     if (end.drops && end.drops.potion) lines.push('Gefunden: ' + end.drops.potion + '× Trank.');
     for (const lv of end.ups) lines.push('<b style="color:var(--gold)">Level ' + lv + ' erreicht!</b> HP und MP sind voll.');
   } else if (end.r === 'flee') lines.push('Du hast dich in Sicherheit gebracht.');
-  else lines.push('Du wurdest besiegt …', 'Du erwachst im Gasthaus und hast ' + fmtN(end.lost || 0) + ' ' + TOK() + ' verloren.');
+  else lines.push('Du wurdest besiegt …', 'Du erwachst im Gasthaus' + (end.lost ? ' und hast ' + fmtN(end.lost) + ' ' + TOK() + (walletMode() ? ' deiner Beute' : '') + ' verloren.' : '.'));
   setMsg(lines.filter(Boolean).join('<br>'));
   const c = $('bcmd'); c.innerHTML = ''; c.className = 'win list';
   c.appendChild(cmdBtn('Weiter', () => { B = null; mode = 'world'; G.style.transform = ''; $('bui').classList.add('hidden'); ['pad', 'acts', 'hud'].forEach(i => $(i).classList.remove('hidden')); hud(); flushQ(); }));
