@@ -1,0 +1,663 @@
+// Chroniken von Neorinth – gemeinsame Spiellogik für Server und Browser
+(function (G) {
+'use strict';
+const S = {};
+
+// ---------------- Daten ----------------
+S.ITEMS = {
+  potion:  { n: 'Trank',            t: 'use', hp: 40, price: 10,  d: 'Heilt 40 HP' },
+  ether:   { n: 'Äther',            t: 'use', mp: 15, price: 25,  d: 'Stellt 15 MP her' },
+  wsword:  { n: 'Holzschwert',      t: 'wpn', atk: 2,  price: 5,   d: 'Angriff +2' },
+  bsword:  { n: 'Bronzeschwert',    t: 'wpn', atk: 6,  price: 60,  d: 'Angriff +6' },
+  ssword:  { n: 'Stahlschwert',     t: 'wpn', atk: 10, price: 180, d: 'Angriff +10' },
+  isword:  { n: 'Grottenklinge',    t: 'wpn', atk: 15, price: 0,   d: 'Angriff +15' },
+  cloth:   { n: 'Stoffhemd',        t: 'arm', def: 1,  price: 5,   d: 'Abwehr +1' },
+  leather: { n: 'Lederrüstung',     t: 'arm', def: 4,  price: 50,  d: 'Abwehr +4' },
+  chain:   { n: 'Kettenhemd',       t: 'arm', def: 8,  price: 150, d: 'Abwehr +8' },
+  key:     { n: 'Grottenschlüssel', t: 'key', price: 0, trade: false, d: 'Öffnet eine Tür' },
+};
+S.SPELLS = {
+  fire: { n: 'Feuer',  mp: 4, lv: 1, kind: 'one' },
+  heal: { n: 'Heilen', mp: 3, lv: 2, kind: 'self' },
+  bolt: { n: 'Blitz',  mp: 7, lv: 4, kind: 'all' },
+};
+S.MON = {
+  slime:  { n: 'Schleim',        hp: 12,  atk: 5,  def: 1,  agi: 3,  xp: 6,   gold: 4 },
+  wolf:   { n: 'Wolf',           hp: 18,  atk: 7,  def: 2,  agi: 9,  xp: 10,  gold: 6 },
+  hornet: { n: 'Hornisse',       hp: 16,  atk: 8,  def: 1,  agi: 12, xp: 9,   gold: 5 },
+  bat:    { n: 'Fledermaus',     hp: 26,  atk: 12, def: 3,  agi: 14, xp: 14,  gold: 8 },
+  skel:   { n: 'Skelett',        hp: 40,  atk: 16, def: 6,  agi: 7,  xp: 22,  gold: 14 },
+  golem:  { n: 'Moosgolem',      hp: 70,  atk: 20, def: 12, agi: 3,  xp: 35,  gold: 20 },
+  boss:   { n: 'Grottenwächter', hp: 300, atk: 24, def: 10, agi: 8,  xp: 200, gold: 150 },
+};
+S.xpNeed = lv => Math.floor(14 * Math.pow(lv, 1.6));
+S.stats = a => {
+  const l = a.lv - 1, str = 5 + l * 2;
+  return {
+    mhp: 30 + l * 9, mmp: 8 + l * 3, str,
+    atk: str + (S.ITEMS[a.wpn] ? S.ITEMS[a.wpn].atk : 0),
+    def: 2 + l + (S.ITEMS[a.arm] ? S.ITEMS[a.arm].def : 0),
+    agi: 5 + l, int: 5 + l * 2,
+  };
+};
+S.newAcc = (name, guest) => ({
+  name, guest: !!guest, lv: 1, xp: 0, hp: 30, mp: 8, ip: 0, gold: 30,
+  inv: { potion: 3 }, wpn: 'wsword', arm: 'cloth', flags: {},
+  pos: { m: 'town', x: 11, y: 12, d: 'd' }, pvp: { w: 0, l: 0 }, paid: {},
+});
+S.innPrice = lv => 5 + lv * 3;
+
+// ---------------- Karten ----------------
+const TOWN = [
+  'TTTTTTTTTTTTTTTTTTTTTTTT',
+  'TRRRRRR..f......f.RRRRRT',
+  'THHHHHH,.........,HHHHHT',
+  'T..I...,,,,,,,,,,,..W..T',
+  'T......,.........,.....T',
+  'T.f....,..RRRRR..,...f.T',
+  'T......,..HHHHH..,.....T',
+  'T......,....S....,.....T',
+  'T,,,,,,,,,,,,,,,,,,,,,,T',
+  'T......,._______.,.....T',
+  'T..N...,.___~___.,...N.T',
+  'T......,._Q_____.,.....T',
+  'T......,.........,.....T',
+  'TRRRR..,.........,..RRRT',
+  'THHHH..,.........,..HHHT',
+  'T.f....,.........,.f...T',
+  'T......,,,,,,,,,,,.....T',
+  'TFFFFFF....,,.....FFFFFT',
+  'T..........,,..........T',
+  'TTTTTTTTTTT11TTTTTTTTTTT',
+];
+const DUN = [
+  '##############################',
+  '#________#________#----------#',
+  '#__L_____#___C____#----X-----#',
+  '#________#________#----------#',
+  '#______C_#________#----------#',
+  '#________#________#----------#',
+  '####_########h#########D######',
+  '#____________________________#',
+  '#____________________________#',
+  '#__#__________p__________#___#',
+  '#____________________________#',
+  '#_________B__________________#',
+  '#__#______________________#__#',
+  '#____________________________#',
+  '####_###################g#####',
+  '#________###########_________#',
+  '#________###########____C____#',
+  '#________###########_________#',
+  '#________###########_________#',
+  '####1#########################',
+];
+function genOver() {
+  const w = 40, h = 30, g = [];
+  let s = 1234567;
+  const r = () => { s = (s * 1103515245 + 12345) & 0x7fffffff; return s / 0x7fffffff; };
+  for (let y = 0; y < h; y++) g.push(new Array(w).fill('.'));
+  const L = []; for (let i = 0; i < 144; i++) L.push(r());
+  const nz = (x, y) => {
+    const u = x / 4, v = y / 4, i = u | 0, j = v | 0, fu = u - i, fv = v - j;
+    const q = (a, b) => L[(b % 12) * 12 + (a % 12)];
+    return (q(i, j) * (1 - fu) + q(i + 1, j) * fu) * (1 - fv) + (q(i, j + 1) * (1 - fu) + q(i + 1, j + 1) * fu) * fv;
+  };
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    if (nz(x, y) > 0.62) g[y][x] = 'T'; else if (r() < 0.05) g[y][x] = 'f';
+  }
+  for (let y = 0; y < 12; y++) for (let x = 25; x < w; x++) {
+    const d = Math.hypot(x - 33, (y - 4) * 1.3);
+    if (d > 2 && d < 8 && r() < 0.85) g[y][x] = '^';
+  }
+  for (let y = 0; y < h; y++) { const cx = Math.round(19 + Math.sin(y * 0.35) * 2.5); g[y][cx] = '~'; g[y][cx + 1] = '~'; }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++)
+    if (x < 1 || y < 1 || x > w - 2 || y > h - 2) g[y][x] = (y < 12 && x > 24) ? '^' : 'T';
+  const set = (x, y, ch) => {
+    const c = g[y][x];
+    if (c === 'Z' || c === 'Y' || c === 'C') return;
+    g[y][x] = c === '~' || c === '=' ? '=' : ch;
+  };
+  const carve = (pts, ch) => {
+    for (let i = 1; i < pts.length; i++) {
+      let [x, y] = pts[i - 1]; const [x2, y2] = pts[i];
+      set(x, y, ch);
+      while (x !== x2) { x += Math.sign(x2 - x); set(x, y, ch); }
+      while (y !== y2) { y += Math.sign(y2 - y); set(x, y, ch); }
+    }
+  };
+  for (const [x, y] of [[5, 21], [6, 21], [5, 22], [6, 22]]) g[y][x] = 'Z';
+  for (let y = 19; y < 25; y++) for (let x = 3; x < 9; x++) if (g[y][x] !== 'Z' && g[y][x] !== '~') g[y][x] = (x === 6 && y > 22) ? ',' : '.';
+  g[4][33] = 'Y';
+  carve([[6, 23], [6, 25], [14, 25], [14, 16], [27, 16], [27, 9], [33, 9], [33, 5]], ',');
+  carve([[14, 16], [11, 16], [11, 9]], '.');
+  carve([[27, 16], [27, 24], [29, 24]], '.');
+  g[8][11] = 'C'; g[24][30] = 'C';
+  return g.map(row => row.join(''));
+}
+S.MAPS = {
+  town: {
+    name: 'Elmsfeld', rows: TOWN, enc: null,
+    exits: { '1': { m: 'over', x: 6, y: 23, d: 'd' } },
+    talk: {
+      '3,10': 'Die Moosgrotte liegt im Nordosten. Man sagt, ein Hebel öffne ihre Tore.',
+      '21,10': 'Andere Abenteurer handeln gern. Tippe im Menü auf »Spieler«, um zu handeln oder ein Duell zu fordern.',
+      '10,11': 'Ältester: Der Grottenwächter ist erwacht! Rüste dich bei Schmied und Händler aus und besiege ihn.',
+    },
+  },
+  over: {
+    name: 'Neorinth-Ebene', rows: genOver(), enc: 'over',
+    exits: { 'Z': { m: 'town', x: 11, y: 17, d: 'u' }, 'Y': { m: 'dun', x: 4, y: 18, d: 'u' } },
+    talk: {},
+  },
+  dun: {
+    name: 'Moosgrotte', rows: DUN, enc: 'dun',
+    exits: { '1': { m: 'over', x: 33, y: 5, d: 'd' } },
+    talk: {},
+  },
+};
+S.CHESTS = {
+  'over:11,8': { gold: 60 },
+  'over:30,24': { items: { potion: 2 } },
+  'dun:13,2': { items: { isword: 1 } },
+  'dun:24,16': { items: { key: 1 } },
+  'dun:7,4': { items: { ether: 2 } },
+};
+S.SHOPS = { S: { name: 'Händler', items: ['potion', 'ether'] }, W: { name: 'Schmied', items: ['bsword', 'ssword', 'leather', 'chain'] } };
+S.BLOCK_START = [10, 11];
+S.ENC = {
+  overEasy: [['slime'], ['slime', 'slime'], ['wolf'], ['slime', 'wolf']],
+  overHard: [['wolf', 'wolf'], ['hornet'], ['hornet', 'slime'], ['wolf', 'hornet'], ['hornet', 'hornet']],
+  dun: [['bat'], ['bat', 'bat'], ['skel'], ['skel', 'bat'], ['golem'], ['skel', 'skel']],
+};
+
+S.tile = (m, x, y) => { const r = S.MAPS[m] && S.MAPS[m].rows[y]; return r ? r[x] : undefined; };
+const SOLID = new Set('T~^#RHFcISWNQCL'.split(''));
+S.walk = (m, x, y, f, blk) => {
+  const ch = S.tile(m, x, y);
+  if (ch === undefined) return false;
+  if (blk && blk[0] === x && blk[1] === y) return false;
+  if (SOLID.has(ch)) return false;
+  if (ch === 'g') return !!f.lever;
+  if (ch === 'h') return !!f.plate;
+  if (ch === 'D') return !!f.door;
+  if (ch === 'X') return !!f.boss;
+  return true;
+};
+S.blockCan = (x, y, f) => { const ch = S.tile('dun', x, y); return ch === '_' || ch === 'p' || ch === 'B'; };
+S.DIRS = { u: [0, -1], d: [0, 1], l: [-1, 0], r: [1, 0] };
+// Ergebnis eines Schritts – identisch im Browser (Vorhersage) und auf dem Server
+S.step = (m, x, y, d, f, blk) => {
+  const D = S.DIRS[d]; if (!D) return null;
+  const nx = x + D[0], ny = y + D[1];
+  if (m === 'dun' && blk && blk[0] === nx && blk[1] === ny) {
+    const bx = nx + D[0], by = ny + D[1];
+    if (!f.plate && S.blockCan(bx, by, f)) return { ok: true, x: nx, y: ny, blk: [bx, by] };
+    return { ok: false, x, y };
+  }
+  if (!S.walk(m, nx, ny, f, blk)) return { ok: false, x, y, bump: [nx, ny] };
+  const ch = S.tile(m, nx, ny), ex = S.MAPS[m].exits[ch];
+  return { ok: true, x: nx, y: ny, exit: ex || null };
+};
+
+// ---------------- Engine ----------------
+const pick = (r, a) => a[Math.floor(r() * a.length) % a.length];
+const clampInt = (v, a, b) => (Number.isInteger(v) && v >= a && v <= b) ? v : null;
+function colorOf(id) { let h = 0; for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h % 360; }
+
+class Engine {
+  constructor(o) {
+    this.o = o || {};
+    this.P = new Map();
+    this.rand = this.o.rand || Math.random;
+    this.now = this.o.now || (() => Date.now());
+    this.setT = this.o.setTimeout || ((f, t) => setTimeout(f, t));
+    this.clrT = this.o.clearTimeout || (h => clearTimeout(h));
+  }
+  ev(k, p, v) { if (this.o.onEvent) this.o.onEvent(k, p, v); }
+  tx(p, m) { if (p && p.in) p.send(m); }
+  bmap(map, m, ex) { for (const q of this.P.values()) if (q.in && q.map === map && q.id !== ex) q.send(m); }
+  ball(m) { for (const q of this.P.values()) if (q.in) q.send(m); }
+  busy(p) { return p.battle ? 'b' : p.duel ? 'd' : p.trade ? 't' : ''; }
+  pub(p) { return { id: p.id, name: p.acc.name, x: p.x, y: p.y, d: p.d, lv: p.acc.lv, col: p.col, busy: this.busy(p) }; }
+  me(p) {
+    const a = p.acc, s = S.stats(a);
+    return { name: a.name, lv: a.lv, xp: a.xp, need: S.xpNeed(a.lv), hp: a.hp, mp: a.mp, ip: a.ip || 0, ...s,
+      gold: a.gold, inv: a.inv, wpn: a.wpn, arm: a.arm, flags: a.flags, pvp: a.pvp, guest: !!a.guest };
+  }
+  others(p) { const r = []; for (const q of this.P.values()) if (q.in && q.map === p.map && q.id !== p.id) r.push(this.pub(q)); return r; }
+  pbusy(p) { this.bmap(p.map, { t: 'pb', id: p.id, busy: this.busy(p) }, p.id); }
+  dirty(p) { this.ev('dirty', p); }
+
+  join(id, acc, send) {
+    if (this.P.has(id)) this.leave(id);
+    const def = S.newAcc(acc.name, acc.guest);
+    for (const k in def) if (acc[k] === undefined) acc[k] = def[k];
+    if (!S.MAPS[acc.pos.m] || !S.walk(acc.pos.m, acc.pos.x, acc.pos.y, acc.flags)) acc.pos = { m: 'town', x: 11, y: 12, d: 'd' };
+    const s = S.stats(acc); acc.hp = Math.min(Math.max(1, acc.hp), s.mhp); acc.mp = Math.min(acc.mp, s.mmp);
+    const p = { id, acc, send, map: acc.pos.m, x: acc.pos.x, y: acc.pos.y, d: acc.pos.d || 'd', in: true, col: colorOf(id),
+      mb: 3, last: 0, safe: 4, lastChat: 0, blk: null, ui: null };
+    if (p.map === 'dun') p.blk = acc.flags.plate ? [14, 9] : S.BLOCK_START.slice();
+    this.P.set(id, p);
+    this.tx(p, { t: 'init', id, me: this.me(p), m: p.map, x: p.x, y: p.y, d: p.d, blk: p.blk, players: this.others(p) });
+    this.bmap(p.map, { t: 'pj', p: this.pub(p) }, id);
+    return p;
+  }
+  leave(id) {
+    const p = this.P.get(id); if (!p) return;
+    if (p.trade) this.closeTrade(p.trade, 'Der Handelspartner ist gegangen.');
+    if (p.duel) this.endDuel(p.duel, p.id === p.duel.A.id ? 'B' : 'A', 'Der Gegner hat das Duell verlassen.');
+    if (p.battle) { p.battle = null; }
+    p.in = false; this.P.delete(id);
+    this.bmap(p.map, { t: 'pl', id });
+    this.dirty(p);
+  }
+  handle(id, m) {
+    const p = this.P.get(id);
+    if (!p || !m || typeof m.t !== 'string' || !/^[a-z_]{2,16}$/.test(m.t)) return;
+    const f = this['on_' + m.t];
+    if (typeof f === 'function') { try { f.call(this, p, m); } catch (e) { if (this.o.log) this.o.log(e); } }
+  }
+
+  // ---- Bewegung & Welt ----
+  posMsg(p) { return { t: 'pos', x: p.x, y: p.y, d: p.d, blk: p.blk }; }
+  on_move(p, m) {
+    if (!S.DIRS[m.d]) return;
+    if (this.busy(p)) return this.tx(p, this.posMsg(p));
+    const now = this.now();
+    p.mb = Math.min(3, p.mb + (now - p.last) / 115); p.last = now;
+    if (p.mb < 1) return this.tx(p, this.posMsg(p));
+    p.mb -= 1; p.ui = null; p.d = m.d;
+    const f = p.acc.flags, r = S.step(p.map, p.x, p.y, m.d, f, p.blk);
+    if (!r.ok) {
+      this.bmap(p.map, { t: 'pm', id: p.id, x: p.x, y: p.y, d: p.d }, p.id);
+      if (r.bump) this.bump(p, r.bump[0], r.bump[1]);
+      return;
+    }
+    p.x = r.x; p.y = r.y; p.acc.pos = { m: p.map, x: p.x, y: p.y, d: p.d };
+    if (r.blk) {
+      p.blk = r.blk;
+      if (S.tile('dun', r.blk[0], r.blk[1]) === 'p') {
+        f.plate = 1; this.dirty(p);
+        this.tx(p, { t: 'me', me: this.me(p) });
+        this.tx(p, { t: 'dlg', text: 'Klick! Der Block rastet ein. Irgendwo öffnet sich ein Gitter.' });
+      }
+    }
+    if (r.exit) return this.changeMap(p, r.exit);
+    this.bmap(p.map, { t: 'pm', id: p.id, x: p.x, y: p.y, d: p.d }, p.id);
+    this.encounter(p);
+  }
+  encounter(p) {
+    const M = S.MAPS[p.map]; if (!M.enc) return;
+    if (p.safe > 0) { p.safe--; return; }
+    const ch = S.tile(p.map, p.x, p.y);
+    let rate = 0;
+    if (M.enc === 'over') rate = ch === ',' ? 0.035 : (ch === '.' || ch === 'f') ? 0.07 : 0;
+    else rate = ch === '_' ? 0.08 : 0;
+    if (this.rand() >= rate) return;
+    const tab = M.enc === 'dun' ? S.ENC.dun : p.x >= 18 ? S.ENC.overHard : S.ENC.overEasy;
+    this.startBattle(p, pick(this.rand, tab), false);
+  }
+  changeMap(p, to) {
+    const old = p.map;
+    this.bmap(old, { t: 'pl', id: p.id }, p.id);
+    p.map = to.m; p.x = to.x; p.y = to.y; p.d = to.d; p.safe = 4; p.ui = null;
+    p.acc.pos = { m: p.map, x: p.x, y: p.y, d: p.d };
+    p.blk = p.map === 'dun' ? (p.acc.flags.plate ? [14, 9] : S.BLOCK_START.slice()) : null;
+    this.tx(p, { t: 'map', m: p.map, x: p.x, y: p.y, d: p.d, blk: p.blk, players: this.others(p) });
+    this.bmap(p.map, { t: 'pj', p: this.pub(p) }, p.id);
+    this.dirty(p);
+  }
+  give(p, c) {
+    const a = p.acc, got = [];
+    if (c.gold) { a.gold += c.gold; got.push(c.gold + ' Gold'); }
+    for (const k in c.items || {}) { a.inv[k] = (a.inv[k] || 0) + c.items[k]; got.push(c.items[k] + '× ' + S.ITEMS[k].n); }
+    return got.join(' und ');
+  }
+  bump(p, x, y) {
+    const ch = S.tile(p.map, x, y), k = x + ',' + y, a = p.acc, f = a.flags, M = S.MAPS[p.map];
+    const say = text => this.tx(p, { t: 'dlg', text });
+    if (ch === 'I') { p.ui = 'inn'; return this.tx(p, { t: 'inn', price: S.innPrice(a.lv) }); }
+    if (ch === 'S' || ch === 'W') { p.ui = ch; return this.tx(p, { t: 'shop', name: S.SHOPS[ch].name, items: S.SHOPS[ch].items }); }
+    if (ch === 'N' || ch === 'Q') return say(M.talk[k] || 'Schönes Wetter heute.');
+    if (ch === 'C') {
+      const ck = p.map + ':' + k; f.chests = f.chests || {};
+      if (f.chests[ck] || !S.CHESTS[ck]) return say('Die Truhe ist leer.');
+      f.chests[ck] = 1; const got = this.give(p, S.CHESTS[ck]); this.dirty(p);
+      this.tx(p, { t: 'me', me: this.me(p) });
+      return say('Du öffnest die Truhe und findest ' + got + '!');
+    }
+    if (ch === 'L') {
+      if (f.lever) return say('Der Hebel ist schon umgelegt.');
+      f.lever = 1; this.dirty(p); this.tx(p, { t: 'me', me: this.me(p) });
+      return say('Du legst den Hebel um. In der Ferne rasselt ein Gitter nach oben.');
+    }
+    if (ch === 'D') {
+      if (!a.inv.key) return say('Die Tür ist verschlossen. Ein Schlüssel muss her.');
+      if (--a.inv.key <= 0) delete a.inv.key;
+      f.door = 1; this.dirty(p); this.tx(p, { t: 'me', me: this.me(p) });
+      return say('Der Grottenschlüssel passt. Die Tür schwingt auf!');
+    }
+    if (ch === 'g') return say('Ein schweres Gitter. Irgendwo muss ein Hebel sein.');
+    if (ch === 'h') return say('Das Gitter rührt sich nicht. Vielleicht hilft eine Bodenplatte?');
+    if (ch === 'X' && !f.boss) return this.startBattle(p, ['boss'], true);
+  }
+  on_inn(p) {
+    if (p.ui !== 'inn' || this.busy(p)) return;
+    const a = p.acc, price = S.innPrice(a.lv), s = S.stats(a);
+    if (a.gold < price) return this.tx(p, { t: 'toast', text: 'Nicht genug Gold.' });
+    a.gold -= price; a.hp = s.mhp; a.mp = s.mmp; this.dirty(p);
+    this.tx(p, { t: 'me', me: this.me(p) });
+    this.tx(p, { t: 'dlg', text: 'Du schläfst tief und fest. HP und MP sind wieder voll.' });
+  }
+  on_buy(p, m) {
+    if (this.busy(p) || !S.SHOPS[p.ui] || !S.SHOPS[p.ui].items.includes(m.i)) return;
+    const it = S.ITEMS[m.i], a = p.acc;
+    if (a.gold < it.price) return this.tx(p, { t: 'toast', text: 'Nicht genug Gold.' });
+    a.gold -= it.price; a.inv[m.i] = (a.inv[m.i] || 0) + 1; this.dirty(p);
+    this.tx(p, { t: 'me', me: this.me(p) });
+    this.tx(p, { t: 'toast', text: it.n + ' gekauft.' });
+  }
+  on_use(p, m) {
+    if (this.busy(p)) return;
+    const a = p.acc, it = S.ITEMS[m.i]; if (!it || !(a.inv[m.i] > 0)) return;
+    const s = S.stats(a); let text;
+    if (it.t === 'use') {
+      if (it.hp) { if (a.hp >= s.mhp) return this.tx(p, { t: 'toast', text: 'HP sind schon voll.' }); a.hp = Math.min(s.mhp, a.hp + it.hp); }
+      if (it.mp) { if (a.mp >= s.mmp) return this.tx(p, { t: 'toast', text: 'MP sind schon voll.' }); a.mp = Math.min(s.mmp, a.mp + it.mp); }
+      if (--a.inv[m.i] <= 0) delete a.inv[m.i];
+      text = it.n + ' benutzt.';
+    } else if (it.t === 'wpn' || it.t === 'arm') {
+      const slot = it.t, old = a[slot];
+      if (--a.inv[m.i] <= 0) delete a.inv[m.i];
+      if (old) a.inv[old] = (a.inv[old] || 0) + 1;
+      a[slot] = m.i;
+      const ns = S.stats(a); a.hp = Math.min(a.hp, ns.mhp);
+      text = it.n + ' ausgerüstet.';
+    } else return;
+    this.dirty(p);
+    this.tx(p, { t: 'me', me: this.me(p) });
+    this.tx(p, { t: 'toast', text });
+  }
+
+  // ---- Kampf gegen Monster ----
+  startBattle(p, keys, boss) {
+    const cnt = {}, tot = {};
+    for (const k of keys) tot[k] = (tot[k] || 0) + 1;
+    const en = keys.map(k => {
+      const M = S.MON[k]; cnt[k] = (cnt[k] || 0) + 1;
+      return { k, n: M.n + (tot[k] > 1 ? ' ' + 'ABC'[cnt[k] - 1] : ''), hp: M.hp, mx: M.hp, atk: M.atk, def: M.def, agi: M.agi };
+    });
+    p.battle = { en, boss, round: 0 };
+    this.tx(p, { t: 'battle', kind: 'pve', boss: !!boss, en: en.map(e => ({ k: e.k, n: e.n, hp: e.hp, mx: e.mx })), me: this.me(p), x: p.x, y: p.y });
+    this.pbusy(p);
+  }
+  phys(atk, def) {
+    let d = atk * (0.85 + this.rand() * 0.3) - def * 0.6, c = false;
+    if (this.rand() < 0.06) { d *= 1.6; c = true; }
+    return [Math.max(1, Math.round(d)), c];
+  }
+  mag(pow, def) { return Math.max(1, Math.round(pow * (0.9 + this.rand() * 0.2) - def * 0.3)); }
+  gainIp(o, dmg, mhp) { o.ip = Math.min(100, (o.ip || 0) + Math.round(dmg / mhp * 150)); }
+  validCmd(m, lv, mp, ip, inv, pvp) {
+    const ok = pvp ? ['attack', 'guard', 'spell', 'special', 'surrender'] : ['attack', 'guard', 'spell', 'item', 'special', 'flee'];
+    if (!ok.includes(m.c)) return 'Unbekannter Befehl.';
+    if (m.c === 'spell') { const sp = S.SPELLS[m.s]; if (!sp || lv < sp.lv) return 'Diesen Zauber kennst du nicht.'; if (mp < sp.mp) return 'Nicht genug MP.'; }
+    if (m.c === 'item') { const it = S.ITEMS[m.i]; if (!it || it.t !== 'use' || !(inv[m.i] > 0)) return 'Diesen Gegenstand hast du nicht.'; }
+    if (m.c === 'special' && ip < 100) return 'Die IP-Leiste ist noch nicht voll.';
+    return null;
+  }
+  on_cmd(p, m) {
+    if (p.duel) return this.duelCmd(p, m);
+    const B = p.battle; if (!B) return;
+    const a = p.acc, s = S.stats(a);
+    const bad = this.validCmd(m, a.lv, a.mp, a.ip || 0, a.inv, false);
+    if (bad) return this.tx(p, { t: 'toast', text: bad });
+    if (m.c === 'flee' && B.boss) return this.tx(p, { t: 'toast', text: 'Vor dem Wächter gibt es keine Flucht!' });
+    const log = [], alive = () => B.en.filter(e => e.hp > 0);
+    const order = [{ w: 'p', v: s.agi + this.rand() * 4 }].concat(B.en.map((e, i) => ({ w: i, v: e.agi + this.rand() * 4 }))).sort((x, y) => y.v - x.v);
+    const guard = m.c === 'guard';
+    let end = null;
+    for (const q of order) {
+      if (end) break;
+      if (q.w === 'p') {
+        end = this.pAct(a, s, m, B.en, log);
+      } else {
+        const e = B.en[q.w]; if (e.hp <= 0) continue;
+        const special = B.boss && B.round % 3 === 2;
+        let [d, c] = this.phys(e.atk * (special ? 1.5 : 1), s.def);
+        if (guard) d = Math.max(1, Math.round(d / 2));
+        if (special) log.push({ a: 'txt', m: e.n + ' beschwört einen Steinregen!' });
+        a.hp = Math.max(0, a.hp - d); this.gainIp(a, d, s.mhp);
+        log.push({ a: 'hit', s: q.w, t: 'p', d, c });
+        if (a.hp <= 0) end = 'lose';
+      }
+      if (!end && !alive().length) end = 'win';
+    }
+    B.round++;
+    let res = null;
+    if (end === 'win') res = this.victory(p, B);
+    else if (end === 'lose') {
+      a.gold = Math.floor(a.gold / 2); a.hp = s.mhp; a.mp = s.mmp; a.ip = 0;
+      res = { r: 'lose' };
+    } else if (end === 'flee') res = { r: 'flee' };
+    if (res) { p.battle = null; p.safe = 4; this.dirty(p); }
+    this.tx(p, { t: 'bturn', log, en: B.en.map(e => e.hp), me: this.me(p), end: res });
+    if (res) this.pbusy(p);
+    if (res && res.r === 'lose') this.changeMap(p, { m: 'town', x: 3, y: 4, d: 'd' });
+  }
+  pAct(a, s, m, en, log) {
+    const alive = en.map((e, i) => i).filter(i => en[i].hp > 0);
+    const tgt = (Number.isInteger(m.tg) && en[m.tg] && en[m.tg].hp > 0) ? m.tg : alive[0];
+    const hurt = (i, d) => { en[i].hp = Math.max(0, en[i].hp - d); if (en[i].hp <= 0) log.push({ a: 'die', t: i }); };
+    if (m.c === 'attack') {
+      const [d, c] = this.phys(s.atk, en[tgt].def); log.push({ a: 'hit', s: 'p', t: tgt, d, c }); hurt(tgt, d);
+    } else if (m.c === 'guard') log.push({ a: 'grd', s: 'p' });
+    else if (m.c === 'spell') {
+      const sp = S.SPELLS[m.s]; a.mp -= sp.mp;
+      if (m.s === 'heal') { const v = Math.round(s.mhp * 0.45 + s.int); a.hp = Math.min(s.mhp, a.hp + v); log.push({ a: 'heal', s: 'p', v, sp: 'heal' }); }
+      else {
+        const ts = m.s === 'bolt' ? alive : [tgt];
+        const ds = ts.map(i => this.mag(m.s === 'bolt' ? s.int * 1.1 + 6 : s.int * 1.6 + 8, en[i].def));
+        log.push({ a: 'mag', s: 'p', sp: m.s, t: ts, d: ds });
+        ts.forEach((i, k) => hurt(i, ds[k]));
+      }
+    } else if (m.c === 'item') {
+      const it = S.ITEMS[m.i]; if (--a.inv[m.i] <= 0) delete a.inv[m.i];
+      if (it.hp) { a.hp = Math.min(s.mhp, a.hp + it.hp); log.push({ a: 'heal', s: 'p', v: it.hp, sp: m.i }); }
+      if (it.mp) { a.mp = Math.min(s.mmp, a.mp + it.mp); log.push({ a: 'mp', s: 'p', v: it.mp, sp: m.i }); }
+    } else if (m.c === 'special') {
+      a.ip = 0;
+      const ds = alive.map(i => this.phys(s.atk * 1.8, en[i].def)[0]);
+      log.push({ a: 'spc', s: 'p', t: alive, d: ds });
+      alive.forEach((i, k) => hurt(i, ds[k]));
+    } else if (m.c === 'flee') {
+      const avg = alive.reduce((t, i) => t + en[i].agi, 0) / Math.max(1, alive.length);
+      const ok = this.rand() < Math.max(0.2, Math.min(0.9, 0.5 + (s.agi - avg) * 0.03));
+      log.push({ a: 'flee', ok });
+      if (ok) return 'flee';
+    }
+    return null;
+  }
+  victory(p, B) {
+    const a = p.acc; let xp = 0, gold = 0; const drops = {};
+    for (const e of B.en) {
+      const M = S.MON[e.k]; xp += M.xp; gold += M.gold;
+      if (!B.boss && this.rand() < 0.12) drops.potion = (drops.potion || 0) + 1;
+    }
+    a.xp += xp; a.gold += gold;
+    for (const k in drops) a.inv[k] = (a.inv[k] || 0) + drops[k];
+    const ups = [];
+    while (a.xp >= S.xpNeed(a.lv)) { a.xp -= S.xpNeed(a.lv); a.lv++; ups.push(a.lv); }
+    if (ups.length) { const s = S.stats(a); a.hp = s.mhp; a.mp = s.mmp; }
+    if (B.boss) { a.flags.boss = 1; this.ev('boss', p); }
+    for (const lv of ups) this.ev('level', p, lv);
+    return { r: 'win', xp, gold, drops, ups, boss: !!B.boss };
+  }
+
+  // ---- PvP-Duell ----
+  invite(p, m, kind) {
+    const q = this.P.get(m.to);
+    if (!q || q === p || q.map !== p.map) return this.tx(p, { t: 'toast', text: 'Dieser Spieler ist nicht in der Nähe.' });
+    if (p.acc.guest || q.acc.guest) return this.tx(p, { t: 'toast', text: 'Handel und Duelle gibt es nur mit verbundener Wallet.' });
+    if (this.busy(p) || this.busy(q)) return this.tx(p, { t: 'toast', text: 'Gerade nicht möglich.' });
+    q.inv = q.inv || {}; q.inv[kind + p.id] = this.now();
+    this.tx(q, { t: kind + '_inv', from: p.id, name: p.acc.name });
+    this.tx(p, { t: 'toast', text: kind === 'duel' ? 'Herausforderung gesendet.' : 'Handelsanfrage gesendet.' });
+  }
+  accept(p, m, kind) {
+    const q = this.P.get(m.from), t = p.inv && p.inv[kind + m.from];
+    if (p.inv) delete p.inv[kind + m.from];
+    if (!t || this.now() - t > 60000 || !q || q.map !== p.map) { this.tx(p, { t: 'toast', text: 'Die Anfrage ist abgelaufen.' }); return null; }
+    if (!m.ok) { this.tx(q, { t: 'toast', text: p.acc.name + ' lehnt ab.' }); return null; }
+    if (this.busy(p) || this.busy(q)) { this.tx(p, { t: 'toast', text: 'Gerade nicht möglich.' }); return null; }
+    return q;
+  }
+  on_duel_req(p, m) { this.invite(p, m, 'duel'); }
+  on_duel_resp(p, m) {
+    const q = this.accept(p, m, 'duel'); if (!q) return;
+    const mk = x => { const s = S.stats(x.acc); return { id: x.id, name: x.acc.name, lv: x.acc.lv, hp: s.mhp, mhp: s.mhp, mp: s.mmp, mmp: s.mmp, ip: 0, atk: s.atk, def: s.def, agi: s.agi, int: s.int }; };
+    const D = { A: mk(q), B: mk(p), cmd: {}, round: 0, timer: null, done: false };
+    q.duel = p.duel = D;
+    for (const [me, op] of [['A', 'B'], ['B', 'A']]) {
+      const x = this.P.get(D[me].id);
+      this.tx(x, { t: 'battle', kind: 'pvp', en: [{ k: 'hero', n: D[op].name, hp: D[op].hp, mx: D[op].mhp, col: this.P.get(D[op].id).col }], me: this.duelMe(x, D[me]), x: x.x, y: x.y });
+    }
+    this.pbusy(p); this.pbusy(q);
+    this.duelTimer(D);
+  }
+  duelMe(x, d) { return { ...this.me(x), hp: d.hp, mhp: d.mhp, mp: d.mp, mmp: d.mmp, ip: d.ip }; }
+  duelTimer(D) {
+    if (D.timer) this.clrT(D.timer);
+    D.timer = this.setT(() => {
+      D.timer = null; if (D.done) return;
+      for (const k of ['A', 'B']) if (!D.cmd[k]) D.cmd[k] = { c: 'guard' };
+      this.duelResolve(D);
+    }, 30000);
+  }
+  duelCmd(p, m) {
+    const D = p.duel, side = D.A.id === p.id ? 'A' : 'B', me = D[side];
+    if (D.cmd[side]) return;
+    const bad = this.validCmd(m, me.lv, me.mp, me.ip, {}, true);
+    if (bad) return this.tx(p, { t: 'toast', text: bad });
+    D.cmd[side] = { c: m.c, s: m.s };
+    this.tx(p, { t: 'bwait' });
+    if (D.cmd.A && D.cmd.B) this.duelResolve(D);
+  }
+  duelResolve(D) {
+    if (D.done) return;
+    const log = [], order = ['A', 'B'].map(k => ({ k, v: D[k].agi + this.rand() * 4 })).sort((x, y) => y.v - x.v);
+    let loser = null;
+    for (const { k } of order) {
+      if (loser) break;
+      const me = D[k], o = k === 'A' ? 'B' : 'A', op = D[o], c = D.cmd[k], og = D.cmd[o].c === 'guard';
+      const hit = d => { if (og) d = Math.max(1, Math.round(d / 2)); op.hp = Math.max(0, op.hp - d); this.gainIp(op, d, op.mhp); if (op.hp <= 0) { loser = o; log.push({ a: 'die', t: o }); } return d; };
+      if (c.c === 'surrender') { log.push({ a: 'sur', s: k }); loser = k; break; }
+      if (c.c === 'guard') log.push({ a: 'grd', s: k });
+      else if (c.c === 'attack') { const [d, cr] = this.phys(me.atk, op.def); log.push({ a: 'hit', s: k, t: o, d: 0, c: cr }); log[log.length - 1].d = hit(d); }
+      else if (c.c === 'special') { me.ip = 0; const [d] = this.phys(me.atk * 1.8, op.def); const e = { a: 'spc', s: k, t: [o], d: [0] }; log.push(e); e.d[0] = hit(d); }
+      else if (c.c === 'spell') {
+        const sp = S.SPELLS[c.s]; me.mp -= sp.mp;
+        if (c.s === 'heal') { const v = Math.round(me.mhp * 0.45 + me.int); me.hp = Math.min(me.mhp, me.hp + v); log.push({ a: 'heal', s: k, v, sp: 'heal' }); }
+        else { const d = this.mag(c.s === 'bolt' ? me.int * 1.1 + 6 : me.int * 1.6 + 8, op.def); const e = { a: 'mag', s: k, sp: c.s, t: [o], d: [0] }; log.push(e); e.d[0] = hit(d); }
+      }
+    }
+    D.cmd = {}; D.round++;
+    if (loser) return this.endDuel(D, loser === 'A' ? 'B' : 'A', null, log);
+    for (const k of ['A', 'B']) {
+      const x = this.P.get(D[k].id), o = k === 'A' ? 'B' : 'A';
+      this.tx(x, { t: 'bturn', log: this.persp(log, k), en: [D[o].hp], me: this.duelMe(x, D[k]), end: null });
+    }
+    this.duelTimer(D);
+  }
+  persp(log, k) {
+    const f = v => v === k ? 'p' : (v === 'A' || v === 'B') ? 0 : v;
+    return log.map(e => ({ ...e, s: f(e.s), t: Array.isArray(e.t) ? e.t.map(f) : f(e.t) }));
+  }
+  endDuel(D, winner, why, log) {
+    if (D.done) return; D.done = true;
+    if (D.timer) this.clrT(D.timer);
+    for (const k of ['A', 'B']) {
+      const x = this.P.get(D[k].id), o = k === 'A' ? 'B' : 'A';
+      if (!x) continue;
+      x.duel = null;
+      if (k === winner) x.acc.pvp.w++; else x.acc.pvp.l++;
+      this.dirty(x);
+      this.tx(x, { t: 'bturn', log: log ? this.persp(log, k) : [], en: [D[o].hp], me: this.me(x), end: { r: k === winner ? 'win' : 'lose', pvp: true, why: why || null, opp: D[o].name } });
+      this.pbusy(x);
+    }
+  }
+
+  // ---- Handel ----
+  on_trade_req(p, m) { this.invite(p, m, 'trade'); }
+  on_trade_resp(p, m) {
+    const q = this.accept(p, m, 'trade'); if (!q) return;
+    const T = { a: q.id, b: p.id, off: { [q.id]: { i: {}, g: 0 }, [p.id]: { i: {}, g: 0 } }, ok: {} };
+    p.trade = q.trade = T;
+    this.tx(q, { t: 'trade_open', name: p.acc.name });
+    this.tx(p, { t: 'trade_open', name: q.acc.name });
+    this.pbusy(p); this.pbusy(q);
+    this.tstate(T);
+  }
+  tstate(T) {
+    for (const [me, op] of [[T.a, T.b], [T.b, T.a]])
+      this.tx(this.P.get(me), { t: 'trade_st', mine: T.off[me], theirs: T.off[op], okMine: !!T.ok[me], okTheirs: !!T.ok[op] });
+  }
+  cleanOffer(p, m) {
+    const out = {}, a = p.acc, src = (m && typeof m.i === 'object' && m.i) || {};
+    const keys = Object.keys(src); if (keys.length > 12) return null;
+    for (const k of keys) {
+      const it = S.ITEMS[k], n = clampInt(src[k], 1, 999);
+      if (!it || it.trade === false || n === null || !(a.inv[k] >= n)) return null;
+      out[k] = n;
+    }
+    const g = clampInt(m.g === undefined ? 0 : m.g, 0, a.gold);
+    if (g === null) return null;
+    return { i: out, g };
+  }
+  on_trade_offer(p, m) {
+    const T = p.trade; if (!T) return;
+    const o = this.cleanOffer(p, m);
+    if (!o) return this.tx(p, { t: 'toast', text: 'Ungültiges Angebot.' });
+    T.off[p.id] = o; T.ok = {}; this.tstate(T);
+  }
+  on_trade_ok(p) {
+    const T = p.trade; if (!T) return;
+    T.ok[p.id] = 1;
+    if (!(T.ok[T.a] && T.ok[T.b])) return this.tstate(T);
+    const A = this.P.get(T.a), B = this.P.get(T.b);
+    const oa = this.cleanOffer(A, T.off[T.a]), ob = this.cleanOffer(B, T.off[T.b]);
+    if (!oa || !ob) { T.ok = {}; this.tx(A, { t: 'toast', text: 'Angebot nicht mehr gültig.' }); this.tx(B, { t: 'toast', text: 'Angebot nicht mehr gültig.' }); return this.tstate(T); }
+    const move = (from, to, o) => {
+      for (const k in o.i) { from.acc.inv[k] -= o.i[k]; if (from.acc.inv[k] <= 0) delete from.acc.inv[k]; to.acc.inv[k] = (to.acc.inv[k] || 0) + o.i[k]; }
+      from.acc.gold -= o.g; to.acc.gold += o.g;
+    };
+    move(A, B, oa); move(B, A, ob);
+    A.trade = B.trade = null;
+    for (const x of [A, B]) { this.dirty(x); this.tx(x, { t: 'me', me: this.me(x) }); this.tx(x, { t: 'trade_end', ok: true, why: 'Handel abgeschlossen!' }); this.pbusy(x); }
+    this.ev('trade', A, B);
+  }
+  on_trade_cancel(p) { if (p.trade) this.closeTrade(p.trade, p.acc.name + ' hat den Handel abgebrochen.'); }
+  closeTrade(T, why) {
+    for (const id of [T.a, T.b]) { const x = this.P.get(id); if (x && x.trade === T) { x.trade = null; this.tx(x, { t: 'trade_end', ok: false, why }); this.pbusy(x); } }
+  }
+
+  // ---- Chat & Rangliste ----
+  on_chat(p, m) {
+    const now = this.now();
+    if (now - p.lastChat < 1200 || typeof m.text !== 'string') return;
+    const text = m.text.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 120);
+    if (!text) return;
+    p.lastChat = now;
+    this.ball({ t: 'chat', id: p.id, name: p.acc.name, text, m: p.map });
+  }
+  on_rank(p) {
+    const all = (this.o.accounts ? this.o.accounts() : [p.acc]).filter(a => a && !a.guest && a.name);
+    const lv = all.slice().sort((a, b) => b.lv - a.lv || b.xp - a.xp).slice(0, 10).map(a => [a.name, a.lv]);
+    const pv = all.filter(a => a.pvp && a.pvp.w + a.pvp.l > 0).sort((a, b) => b.pvp.w - a.pvp.w || a.pvp.l - b.pvp.l).slice(0, 10).map(a => [a.name, a.pvp.w, a.pvp.l]);
+    this.tx(p, { t: 'rank', lv, pvp: pv });
+  }
+}
+S.Engine = Engine;
+G.NEO = S;
+})(typeof window !== 'undefined' ? window : globalThis);
