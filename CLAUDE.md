@@ -9,6 +9,7 @@
 - 18 Nachkommastellen, Denom `uneorinth`, Prefix `cosmos`, Gaspreis 0.025.
 - Kontonummern und Stimmkraft sind größer als 2^53: niemals als JS-Number lesen (BigInt/String). cosmjs-RPC-Client (`connectWithSigner`) scheitert daran, deshalb wird offline signiert und per REST gesendet.
 - Käufe: Server baut das Amino-SignDoc selbst (account_number als String), Spieler signiert mit `keplr.signAmino`, Server baut TxRaw mit SIGN_MODE_LEGACY_AMINO_JSON und sendet per REST.
+- Keplr gibt das signierte Doc mit alphabetisch sortierten Feldern zurück: immer reihenfolgeunabhängig vergleichen (`canon`). Kauf mit Keplr ist am 16.12.2026 erfolgreich getestet.
 
 ## Deploy
 - Render-Service `neorinth-rpg` (ID `srv-dchckk5g1s2s73c27aug`, Workspace `tea-dch7bqmtlv9c7388ekig`, Region Frankfurt).
