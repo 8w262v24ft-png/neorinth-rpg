@@ -331,12 +331,27 @@ function charSprite(pal, dir, fr) {
       : [['...oppppo...', '...ok..ko...'], ['...oppppo...', '...ok..o....'], ['...oppppo...', '....o..ko...']][fr];
     const L = legs, off = 0;
     L.forEach((r, j) => { for (let i = 0; i < r.length; i++) if (P[r[i]]) R(q, i + off, 13 + j, 1, 1, P[r[i]]); });
+    if (pal.long) {                                    // lange Haare für Heldinnen
+      if (dir === 'd') { R(q, 1, 4, 1, 6, P.o); R(q, 10, 4, 1, 6, P.o); R(q, 2, 4, 1, 6, P.h); R(q, 9, 4, 1, 6, P.h); R(q, 2, 10, 1, 1, P.o); R(q, 9, 10, 1, 1, P.o); }
+      else if (dir === 'u') { R(q, 1, 4, 1, 6, P.o); R(q, 10, 4, 1, 6, P.o); R(q, 2, 4, 8, 6, P.h); R(q, 2, 10, 8, 1, P.o); }
+      else { R(q, 1, 4, 1, 6, P.o); R(q, 2, 4, 2, 6, P.h); R(q, 2, 10, 2, 1, P.o); }
+    }
+    if (pal.hat) { R(q, 3, 0, 6, 2, pal.hat); R(q, 2, 2, 8, 1, pal.hat); R(q, 5, -1, 2, 1, pal.hat); }
   });
   let out = c;
   if (dir === 'l') out = mk(12, 17, q => { q.translate(12, 0); q.scale(-1, 1); q.drawImage(c, 0, 0); });
   charCache[key] = out; return out;
 }
-function palFor(hue) { return { k: 'h' + hue, hair: hsl((hue + 30) % 360, 45, 32), hairL: hsl((hue + 30) % 360, 50, 48), coat: hsl(hue, 60, 46), pants: hsl((hue + 200) % 360, 25, 28) }; }
+const CLSCOL = { krieger: { coat: '#b8443a', pants: '#5a5a6a', belt: '#c8c8d8' }, magier: { coat: '#3a5ac8', pants: '#2a2a6a', belt: '#ffd86b', hat: '#2a3a9a' },
+  priester: { coat: '#ece6d6', pants: '#b8a878', belt: '#ffd86b' }, schurke: { coat: '#3f7a3a', pants: '#3a2a1a', belt: '#8a5e36' } };
+function palFor(o) {
+  if (typeof o !== 'object') o = { col: o };
+  const hue = o.col || 200, c = CLSCOL[o.cls];
+  const pal = { k: 'h' + hue + (o.cls || '') + (o.sex || ''), hair: hsl((hue + 30) % 360, 45, 32), hairL: hsl((hue + 30) % 360, 50, 48), coat: hsl(hue, 60, 46), pants: hsl((hue + 200) % 360, 25, 28) };
+  if (c) Object.assign(pal, c);
+  if (o.sex === 'w') pal.long = true;
+  return pal;
+}
 const NPCPAL = {
   I: { k: 'I', hair: '#6b4626', coat: '#3c9a5a', pants: '#3a3a3a' }, S: { k: 'S', hair: '#e8c050', coat: '#3c64c4' },
   W: { k: 'W', hair: '#2a2a2a', coat: '#5a5a6a', belt: '#8a5e36' }, N: { k: 'N', hair: '#a84a2a', coat: '#c4503c' },
@@ -371,7 +386,7 @@ let B = null; // Kampf
 // ===================== Netzwerk =====================
 function send(o) { if (net) net.send(o); }
 function onMsg(m) {
-  const instant = ['chat', 'toast', 'wallet', 'bal', 'loot', 'sign', 'buy_res', 'trade_inv', 'duel_inv', 'kicked', 'fatal', 'bturn', 'bwait', 'battle', 'trade_open', 'trade_st', 'trade_end', 'rank', 'needname', 'init'];
+  const instant = ['heroes', 'chat', 'toast', 'wallet', 'bal', 'loot', 'sign', 'buy_res', 'trade_inv', 'duel_inv', 'kicked', 'fatal', 'bturn', 'bwait', 'battle', 'trade_open', 'trade_st', 'trade_end', 'rank', 'needname', 'init'];
   if ((mode === 'battle' || (B && B.closing)) && !instant.includes(m.t)) { holdQ.push(m); return; }
   handle(m);
 }
@@ -404,7 +419,7 @@ function handle(m) {
     case 'loot': gotLoot(m); break;
     case 'sign': signBuy(m); break;
     case 'buy_res': closeModal(); if (!m.ok) toast(m.err); break;
-    case 'needname': askName(m.err); break;
+    case 'heroes': showHeroes(m); break;
     case 'kicked': case 'fatal': net = null; showTitleMsg(m.text); break;
   }
 }
@@ -422,10 +437,10 @@ function connectWS(hello) {
   setTimeout(() => { if (!opened && net === conn) { setTitle('Der Server antwortet nicht. Bitte später noch einmal versuchen.'); } }, 8000);
 }
 // Offline-Vorschau: dieselbe Spiellogik läuft im Browser
-function startOffline(name) {
+function startOffline(name, cls, sex) {
   let acc = null;
   try { acc = JSON.parse(localStorage.getItem('neoAcc') || 'null'); } catch { }
-  if (!acc) acc = S.newAcc(name || 'Held', false);
+  if (!acc) { acc = S.newAcc(name || 'Held', false, cls, sex); const st = S.stats(acc); acc.hp = st.mhp; acc.mp = st.mmp; }
   const eng = new S.Engine({ accounts: () => [acc], onEvent: k => { if (k === 'dirty') { try { localStorage.setItem('neoAcc', JSON.stringify(acc)); } catch { } } } });
   net = { send: o => setTimeout(() => eng.handle('offline', o), 0) };
   eng.join('offline', acc, m => setTimeout(() => onMsg(JSON.parse(JSON.stringify(m))), 0));
@@ -444,12 +459,12 @@ async function boot() {
     const r = await fetch('/api/config', { signal: ctl.signal, cache: 'no-store' });
     const j = await r.json(); if (j && j.chainId) { cfg = j; online = true; }
   } catch { }
-  if (online) setTitle('Verbinde deine Keplr-Wallet, um Fortschritt zu speichern, zu handeln und Belohnungen zu erhalten.', [['Keplr verbinden', keplrLogin], ['Als Gast spielen', () => { setTitle('Verbinde …'); connectWS({ t: 'hello', guest: true }); }]]);
-  else setTitle('Vorschau ohne Server: Du spielst allein, ohne Wallet und Belohnungen.', [['Abenteuer beginnen', () => askName(null, true)]]);
+  if (online) setTitle('Verbinde deine Keplr-Wallet, um Fortschritt zu speichern, zu handeln und Belohnungen zu erhalten.', [['Keplr verbinden', keplrLogin], ['Als Gast spielen', () => createForm('guest')]]);
+  else offlineStart();
 }
 async function keplrLogin() {
   let k = window.keplr; if (!k) { await new Promise(r => setTimeout(r, 1200)); k = window.keplr; }
-  if (!k) return setTitle('Keplr wurde nicht gefunden. Öffne diese Seite im Browser der Keplr-App.', [['Erneut versuchen', keplrLogin], ['Als Gast spielen', () => connectWS({ t: 'hello', guest: true })]]);
+  if (!k) return setTitle('Keplr wurde nicht gefunden. Öffne diese Seite im Browser der Keplr-App.', [['Erneut versuchen', keplrLogin], ['Als Gast spielen', () => createForm('guest')]]);
   try {
     setTitle('Bestätige die Anfrage in Keplr …');
     const cur = { coinDenom: cfg.token, coinMinimalDenom: cfg.denom, coinDecimals: cfg.decimals };
@@ -464,19 +479,60 @@ async function keplrLogin() {
     const r = await fetch('/api/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ address: addr, nonce, pubKey: sg.pub_key.value, signature: sg.signature }) });
     const j = await r.json(); if (!r.ok) throw new Error(j.error || 'Anmeldung fehlgeschlagen');
     token = j.token; setTitle('Verbinde mit der Welt …'); connectWS({ t: 'hello', token });
-  } catch (e) { setTitle('Verbindung fehlgeschlagen: ' + esc(e.message || e), [['Erneut versuchen', keplrLogin], ['Als Gast spielen', () => connectWS({ t: 'hello', guest: true })]]); }
+  } catch (e) { setTitle('Verbindung fehlgeschlagen: ' + esc(e.message || e), [['Erneut versuchen', keplrLogin], ['Als Gast spielen', () => createForm('guest')]]); }
 }
-function askName(err, offline) {
-  $('tmsg').innerHTML = (err ? '<span style="color:var(--hp)">' + esc(err) + '</span><br>' : '') + 'Wie heißt dein Held?';
-  const tb = $('tbtns'); tb.innerHTML = '<input id="nameIn" maxlength="14" autocomplete="off" placeholder="3 bis 14 Zeichen">';
-  const b = document.createElement('button'); b.className = 'main'; b.textContent = 'Los geht’s'; tb.appendChild(b);
-  const go = () => { const v = $('nameIn').value.trim(); if (offline) { if (v.length < 3) return askName('Mindestens 3 Zeichen.', true); setTitle('Lade …'); startOffline(v); } else { send({ t: 'setname', name: v }); setTitle('Prüfe Namen …'); } };
-  b.onclick = go; $('nameIn').onkeydown = e => { if (e.key === 'Enter') go(); };
-  if (offline) { let saved = null; try { saved = JSON.parse(localStorage.getItem('neoAcc') || 'null'); } catch { } if (saved) { setTitle('Willkommen zurück, ' + esc(saved.name) + '!', [['Weiterspielen', () => startOffline()], ['Neues Spiel', () => { try { localStorage.removeItem('neoAcc'); } catch { } askName(null, true); }]]); return; } }
-  setTimeout(() => { const i = $('nameIn'); if (i) i.focus(); }, 50);
+// ---- Heldenauswahl ----
+let preview = null, heroData = null;
+function offlineStart() {
+  let saved = null; try { saved = JSON.parse(localStorage.getItem('neoAcc') || 'null'); } catch { }
+  if (saved) { preview = { cls: saved.cls, sex: saved.sex }; return setTitle('Vorschau ohne Server. Willkommen zurück, ' + esc(saved.name) + '!', [['Weiterspielen', () => startOffline()], ['Neuer Held', () => { try { localStorage.removeItem('neoAcc'); } catch { } createForm('offline'); }]]); }
+  setTitle('Vorschau ohne Server: Du spielst allein, ohne Wallet und echtes ' + TOK() + '.', [['Held erschaffen', () => createForm('offline')]]);
+}
+function showHeroes(m) {
+  heroData = m; mode = 'title'; B = null; closeAllUi(); closeModal();
+  $('title').classList.remove('hidden'); ['hud', 'pad', 'acts', 'bui', 'loc'].forEach(i => $(i).classList.add('hidden'));
+  if (m.created) return send({ t: 'play', id: m.created });
+  preview = m.list[0] ? { cls: m.list[0].cls, sex: m.list[0].sex } : null;
+  const rows = m.list.map(h => `<div class="row" style="display:flex;justify-content:space-between;align-items:center;gap:4px;text-align:left">
+    <span style="flex:1;min-width:0">${esc(h.name)}<br><span class="mini">${S.clsName(h.cls, h.sex)} · Lv ${h.lv} · ${esc(h.place)}</span></span>
+    <button data-play="${h.id}" style="border:1px solid #f2f4ff80">Spielen</button><button data-del="${h.id}" data-name="${esc(h.name)}">✕</button></div>`).join('');
+  $('tmsg').innerHTML = (m.err ? `<span style="color:var(--hp)">${esc(m.err)}</span><br>` : '') + (m.info ? esc(m.info) + '<br>' : '') +
+    (m.list.length ? `Deine Helden (${m.list.length}/${m.max})` : 'Du hast noch keinen Helden.');
+  const tb = $('tbtns'); tb.innerHTML = rows;
+  if (m.list.length < m.max) { const b = document.createElement('button'); b.className = 'main'; b.textContent = 'Neuen Helden erschaffen'; b.onclick = () => createForm('wallet'); tb.appendChild(b); }
+  tb.querySelectorAll('[data-play]').forEach(b => b.onclick = () => { setTitle('Betrete die Welt …'); send({ t: 'play', id: b.dataset.play }); });
+  tb.querySelectorAll('[data-del]').forEach(b => b.onclick = () => showModal(b.dataset.name + ' wirklich löschen? Level, Gegenstände und Fortschritt sind dann weg. Offene Beute wird vorher ausgezahlt.', [
+    ['Löschen', () => { closeModal(); send({ t: 'delete', id: b.dataset.del }); }], ['Abbrechen', closeModal]]));
+}
+function createForm(kind, err) {
+  const st = { cls: (preview && preview.cls) || 'krieger', sex: (preview && preview.sex) || 'm' };
+  const draw = () => {
+    preview = { cls: st.cls, sex: st.sex };
+    const c = S.CLS[st.cls];
+    $('tmsg').innerHTML = (err ? `<span style="color:var(--hp)">${esc(err)}</span><br>` : '') + `<b style="color:var(--gold);font-weight:normal">${S.clsName(st.cls, st.sex)}</b><br><span class="mini">${esc(c.d)}</span>`;
+    const tb = $('tbtns');
+    tb.innerHTML = (kind === 'guest' ? '' : `<input id="nameIn" maxlength="14" autocomplete="off" placeholder="Name (3 bis 14 Zeichen)" value="${esc(st.name || '')}">`) +
+      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:2px;margin-top:4px">' +
+      Object.keys(S.CLS).map(k => `<button data-cls="${k}" class="${k === st.cls ? 'sel' : ''}" style="text-align:center">${S.clsName(k, st.sex)}</button>`).join('') +
+      `<button data-sex="m" class="${st.sex === 'm' ? 'sel' : ''}" style="text-align:center">♂ Held</button><button data-sex="w" class="${st.sex === 'w' ? 'sel' : ''}" style="text-align:center">♀ Heldin</button></div>`;
+    const keep = () => { const i = $('nameIn'); if (i) st.name = i.value; };
+    tb.querySelectorAll('[data-cls]').forEach(b => b.onclick = () => { keep(); st.cls = b.dataset.cls; draw(); });
+    tb.querySelectorAll('[data-sex]').forEach(b => b.onclick = () => { keep(); st.sex = b.dataset.sex; draw(); });
+    const go = document.createElement('button'); go.className = 'main'; go.textContent = kind === 'guest' ? 'Als Gast losziehen' : 'Erschaffen'; tb.appendChild(go);
+    const back = document.createElement('button'); back.className = 'main'; back.textContent = 'Zurück'; tb.appendChild(back);
+    back.onclick = () => { if (kind === 'wallet' && heroData) showHeroes({ ...heroData, err: null, info: null, created: null }); else boot(); };
+    go.onclick = () => {
+      keep(); const name = (st.name || '').trim();
+      if (kind === 'guest') { setTitle('Verbinde …'); return connectWS({ t: 'hello', guest: true, cls: st.cls, sex: st.sex }); }
+      if (name.length < 3) return createForm(kind, 'Der Name braucht mindestens 3 Zeichen.');
+      if (kind === 'offline') { setTitle('Lade …'); return startOffline(name, st.cls, st.sex); }
+      setTitle('Erschaffe ' + esc(name) + ' …'); send({ t: 'create', name, cls: st.cls, sex: st.sex });
+    };
+  };
+  draw();
 }
 
-// ===================== Welt =====================
+// ===================== Welt// ===================== Welt =====================
 function startWorld() {
   mode = 'world'; $('title').classList.add('hidden');
   ['hud', 'pad', 'acts'].forEach(i => $(i).classList.remove('hidden'));
@@ -550,9 +606,9 @@ function drawWorld(t) {
     o.rx += (o.x - o.rx) * 0.25; o.ry += (o.y - o.ry) * 0.25;
     if (Math.abs(o.x - o.rx) > 3 || Math.abs(o.y - o.ry) > 3) { o.rx = o.x; o.ry = o.y; }
     const moving = Math.abs(o.x - o.rx) + Math.abs(o.y - o.ry) > 0.05;
-    ents.push({ y: o.ry, f: () => drawChar(palFor(o.col), o.d, moving ? 1 + Math.floor(t / 140) % 2 : 0, o.rx * TS + ox, o.ry * TS + oy, o) });
+    ents.push({ y: o.ry, f: () => drawChar(palFor(o), o.d, moving ? 1 + Math.floor(t / 140) % 2 : 0, o.rx * TS + ox, o.ry * TS + oy, o) });
   }
-  ents.push({ y: ry, f: () => drawChar(palFor(colorMe()), pd, tw ? 1 + Math.floor(t / 110) % 2 : 0, rx * TS + ox, ry * TS + oy, { name: me.name, id: myId, me: true }) });
+  ents.push({ y: ry, f: () => drawChar(palFor({ col: colorMe(), cls: me.cls, sex: me.sex }), pd, tw ? 1 + Math.floor(t / 110) % 2 : 0, rx * TS + ox, ry * TS + oy, { name: me.name, id: myId, me: true }) });
   ents.sort((a, b) => a.y - b.y).forEach(e => e.f());
 }
 function colorMe() { let h = 0; for (const c of String(myId)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h % 360; }
@@ -598,6 +654,7 @@ function showModal(text, btns) {
 function closeModal() { $('modal').classList.add('hidden'); }
 
 const ACTIONS = {
+  switch: () => { closeAllUi(); send({ t: 'switch' }); },
   status: () => openStatus(), items: () => openItems(), players: () => openPlayers(), rank: () => send({ t: 'rank' }), wallet: () => online ? send({ t: 'wallet' }) : openWallet(null), help: () => openHelp(),
   use: v => send({ t: 'use', i: v }),
   buy: v => send({ t: 'buy', i: v }),
@@ -610,14 +667,14 @@ $('bMenu').onclick = () => openMenu();
 $('bChat').onclick = () => openChat();
 function openMenu() {
   if (mode !== 'world') return;
-  const items = [['status', 'Status'], ['items', 'Gegenstände'], ['players', 'Spieler in der Nähe'], ['rank', 'Rangliste'], ['wallet', 'Wallet · ' + TOK()], ['help', 'Hilfe']];
+  const items = [['status', 'Status'], ['items', 'Gegenstände'], ['players', 'Spieler in der Nähe'], ['rank', 'Rangliste'], ['wallet', 'Wallet · ' + TOK()], ['help', 'Hilfe']].concat(walletMode() ? [['switch', 'Held wechseln']] : []);
   panel('MENÜ', items.map(([a, l]) => `<button class="cur" data-a="${a}">${l}</button>`).join(''), [['Schließen', closePanel]], 'menu');
 }
 function bar(v, m, c) { return `<span class="bar" style="width:100%"><i style="width:${Math.max(0, v / m * 100)}%;background:${c}"></i></span>`; }
 function openStatus() {
   const s = me, it = S.ITEMS;
   panel('STATUS', `
-    <div class="row"><span>${esc(s.name)}</span><span>Level ${s.lv}</span></div>
+    <div class="row"><span>${esc(s.name)} · ${S.clsName(s.cls, s.sex)}</span><span>Level ${s.lv}</span></div>
     <div class="row"><span>HP ${s.hp}/${s.mhp}</span></div>${bar(s.hp, s.mhp, 'var(--hp)')}
     <div class="row"><span>MP ${s.mp}/${s.mmp}</span></div>${bar(s.mp, s.mmp, 'var(--mp)')}
     <div class="row"><span>IP ${s.ip}/100</span></div>${bar(s.ip, 100, 'var(--ip)')}
@@ -632,7 +689,7 @@ function openStatus() {
     <div class="row"><span>Rüstung</span><span>${esc(it[s.arm] ? it[s.arm].n : '–')}</span></div>
     <div class="row"><span>Guthaben</span><span>${fmtN(s.gold)} ${TOK()}</span></div>
     <div class="row"><span>Duelle</span><span>${s.pvp.w} Siege · ${s.pvp.l} Niederlagen</span></div>
-    <div class="row"><span>Zauber</span><span>${Object.entries(S.SPELLS).filter(([, v]) => s.lv >= v.lv).map(([, v]) => v.n).join(', ')}</span></div>`,
+    <div class="row"><span>Zauber</span><span>${(s.spells || []).map(k => S.SPELLS[k].n).join(', ') || '–'}</span></div>`,
     [['Zurück', openMenu]], 'status');
 }
 function openItems() {
@@ -791,7 +848,7 @@ function renderCmd() {
   const s = B.me, pvp = B.kind === 'pvp';
   if (B.sub === 'spell') {
     c.className = 'win list';
-    for (const [k, sp] of Object.entries(S.SPELLS)) if (me.lv >= sp.lv) c.appendChild(cmdBtn(sp.n + ' (' + sp.mp + ' MP)', () => { if (sp.kind === 'one' && B.en.filter(e => e.hp > 0).length > 1) { B.sub = 'tgt'; B.pend = { c: 'spell', s: k }; renderCmd(); } else act({ c: 'spell', s: k, tg: firstAlive() }); }, s.mp < sp.mp));
+    for (const [k, sp] of Object.entries(S.SPELLS)) if ((me.spells || []).includes(k)) c.appendChild(cmdBtn(sp.n + ' (' + sp.mp + ' MP)', () => { if (sp.kind === 'one' && B.en.filter(e => e.hp > 0).length > 1) { B.sub = 'tgt'; B.pend = { c: 'spell', s: k }; renderCmd(); } else act({ c: 'spell', s: k, tg: firstAlive() }); }, s.mp < sp.mp));
     c.appendChild(cmdBtn('Zurück', () => { B.sub = null; renderCmd(); })); return;
   }
   if (B.sub === 'item') {
@@ -885,8 +942,8 @@ function drawBattle(t) {
     if (e.dead) x.globalAlpha = Math.max(0, 1 - (now - e.dead) / 500);
     let dx = 0; if (e.sh && now - e.sh < 250) dx = -6 * Math.sin((now - e.sh) / 250 * Math.PI);
     const sc = e.k === 'boss' ? 1.9 : e.k === 'hero' ? 1 : 1.5;
-    drawMon(x, e.k, e.cx + dx, e.cy + (e.k === 'bat' || e.k === 'hornet' ? Math.sin(t / 300 + i) * 3 - 10 : 0), t / 1000, sc, e.col);
-    if (e.fl && now - e.fl < 200 && Math.floor((now - e.fl) / 50) % 2 === 0) { x.globalCompositeOperation = 'lighter'; drawMon(x, e.k, e.cx, e.cy, t / 1000, sc, e.col); }
+    drawMon(x, e.k, e.cx + dx, e.cy + (e.k === 'bat' || e.k === 'hornet' ? Math.sin(t / 300 + i) * 3 - 10 : 0), t / 1000, sc, e);
+    if (e.fl && now - e.fl < 200 && Math.floor((now - e.fl) / 50) % 2 === 0) { x.globalCompositeOperation = 'lighter'; drawMon(x, e.k, e.cx, e.cy, t / 1000, sc, e); }
     x.restore();
     if (!e.dead) { x.fillStyle = '#000a'; x.fillRect(e.cx - 16, e.cy + 26, 32, 3); x.fillStyle = '#ff6b6b'; x.fillRect(e.cx - 16, e.cy + 26, 32 * Math.max(0, e.shown / e.mx), 3); x.font = '8px VT323'; x.textAlign = 'center'; x.fillStyle = '#fff'; x.fillText(e.n, e.cx, e.cy + 36); }
   });
@@ -918,7 +975,11 @@ function drawTitle(t) {
   const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#0b1240'); g.addColorStop(.6, '#2a3cae'); g.addColorStop(1, '#5a2a6a'); x.fillStyle = g; x.fillRect(0, 0, W, H);
   for (let i = 0; i < 40; i++) { const a = (hash(i, 1) * W + t / 80 * (0.2 + hash(i, 2))) % W; x.fillStyle = hash(i, 3) < .3 ? '#ffd86b' : '#ffffffb0'; x.fillRect(a, hash(i, 4) * H * .6, 1, 1); }
   x.fillStyle = '#1a1438'; x.beginPath(); x.moveTo(0, 230); x.lineTo(30, 200); x.lineTo(55, 215); x.lineTo(90, 180); x.lineTo(125, 210); x.lineTo(150, 195); x.lineTo(180, 220); x.lineTo(180, 320); x.lineTo(0, 320); x.fill();
-  x.fillStyle = '#100c26'; x.fillRect(84, 150, 12, 70); x.beginPath(); x.moveTo(80, 152); x.lineTo(90, 132); x.lineTo(100, 152); x.fill(); x.fillStyle = '#ffd86b'; x.fillRect(88, 165, 4, 5);
+  if (preview) {
+    const fr = Math.floor(t / 400) % 2 ? 1 : 2;
+    x.fillStyle = '#0006'; x.beginPath(); x.ellipse(90, 176, 16, 4, 0, 0, 7); x.fill();
+    x.drawImage(charSprite(palFor({ col: 200, cls: preview.cls, sex: preview.sex }), 'd', fr), 72, 110, 36, 51);
+  } else { x.fillStyle = '#100c26'; x.fillRect(84, 150, 12, 70); x.beginPath(); x.moveTo(80, 152); x.lineTo(90, 132); x.lineTo(100, 152); x.fill(); x.fillStyle = '#ffd86b'; x.fillRect(88, 165, 4, 5); }
 }
 function loop(t) {
   frameT = t; x.setTransform(SC, 0, 0, SC, 0, 0); x.imageSmoothingEnabled = false;

@@ -31,17 +31,28 @@ S.MON = {
   boss:   { n: 'Grottenwächter', hp: 300, atk: 24, def: 10, agi: 8,  xp: 200, gold: 150 },
 };
 S.xpNeed = lv => Math.floor(14 * Math.pow(lv, 1.6));
+// Klassen: Faktoren auf die Grundwerte, Zauber mit dem Level, ab dem sie gelernt werden
+S.CLS = {
+  krieger:  { n: ['Krieger', 'Kriegerin'],   d: 'Viel Leben und Kraft, kaum Magie.',        hp: 1.15, mp: 0.5,  str: 1.1,  def: 1.15, agi: 1.0,  int: 0.7,  crit: 0.06, sp: { heal: 4 } },
+  magier:   { n: ['Magier', 'Magierin'],     d: 'Mächtige Zauber, aber zerbrechlich.',      hp: 0.9,  mp: 1.8,  str: 0.8,  def: 0.9,  agi: 1.0,  int: 1.55, crit: 0.05, sp: { fire: 1, bolt: 3, heal: 5 } },
+  priester: { n: ['Priester', 'Priesterin'], d: 'Heilt früh und hält lange durch.',         hp: 1.05, mp: 1.35, str: 0.95, def: 1.05, agi: 0.95, int: 1.15, crit: 0.05, sp: { heal: 1, fire: 2, bolt: 6 } },
+  schurke:  { n: ['Schurke', 'Schurkin'],    d: 'Flink und trifft oft kritisch.',            hp: 0.95, mp: 0.8,  str: 1.05, def: 0.9,  agi: 1.45, int: 0.9,  crit: 0.16, sp: { fire: 2, heal: 4 } },
+};
+S.cls = a => S.CLS[a.cls] || S.CLS.krieger;
+S.clsName = (cls, sex) => (S.CLS[cls] || S.CLS.krieger).n[sex === 'w' ? 1 : 0];
+S.spellLv = (a, id) => { const v = S.cls(a).sp[id]; return v === undefined ? Infinity : v; };
+S.knows = (a, id) => a.lv >= S.spellLv(a, id);
 S.stats = a => {
-  const l = a.lv - 1, str = 5 + l * 2;
+  const l = a.lv - 1, c = S.cls(a), str = Math.round((5 + l * 2) * c.str);
   return {
-    mhp: 30 + l * 9, mmp: 8 + l * 3, str,
+    mhp: Math.round((30 + l * 9) * c.hp), mmp: Math.max(4, Math.round((8 + l * 3) * c.mp)), str,
     atk: str + (S.ITEMS[a.wpn] ? S.ITEMS[a.wpn].atk : 0),
-    def: 2 + l + (S.ITEMS[a.arm] ? S.ITEMS[a.arm].def : 0),
-    agi: 5 + l, int: 5 + l * 2,
+    def: Math.round((2 + l) * c.def) + (S.ITEMS[a.arm] ? S.ITEMS[a.arm].def : 0),
+    agi: Math.round((5 + l) * c.agi), int: Math.round((5 + l * 2) * c.int), crit: c.crit,
   };
 };
-S.newAcc = (name, guest) => ({
-  name, guest: !!guest, lv: 1, xp: 0, hp: 30, mp: 8, ip: 0, gold: 30,
+S.newAcc = (name, guest, cls, sex) => ({
+  name, guest: !!guest, cls: S.CLS[cls] ? cls : 'krieger', sex: sex === 'w' ? 'w' : 'm', lv: 1, xp: 0, hp: 40, mp: 8, ip: 0, gold: 30,
   inv: { potion: 3 }, wpn: 'wsword', arm: 'cloth', flags: {},
   pos: { m: 'town', x: 11, y: 12, d: 'd' }, pvp: { w: 0, l: 0 }, paid: {},
 });
@@ -270,10 +281,10 @@ class Engine {
   bmap(map, m, ex) { for (const q of this.P.values()) if (q.in && q.map === map && q.id !== ex) q.send(m); }
   ball(m) { for (const q of this.P.values()) if (q.in) q.send(m); }
   busy(p) { return p.battle ? 'b' : p.duel ? 'd' : p.trade ? 't' : ''; }
-  pub(p) { return { id: p.id, name: p.acc.name, x: p.x, y: p.y, d: p.d, lv: p.acc.lv, col: p.col, busy: this.busy(p) }; }
+  pub(p) { return { id: p.id, name: p.acc.name, x: p.x, y: p.y, d: p.d, lv: p.acc.lv, col: p.col, cls: p.acc.cls, sex: p.acc.sex, busy: this.busy(p) }; }
   me(p) {
     const a = p.acc, s = S.stats(a);
-    return { name: a.name, lv: a.lv, xp: a.xp, need: S.xpNeed(a.lv), hp: a.hp, mp: a.mp, ip: a.ip || 0, ...s,
+    return { name: a.name, cls: a.cls, sex: a.sex, spells: Object.keys(S.SPELLS).filter(k => S.knows(a, k)), lv: a.lv, xp: a.xp, need: S.xpNeed(a.lv), hp: a.hp, mp: a.mp, ip: a.ip || 0, ...s,
       gold: a.gold, inv: a.inv, wpn: a.wpn, arm: a.arm, flags: a.flags, pvp: a.pvp, guest: !!a.guest };
   }
   others(p) { const r = []; for (const q of this.P.values()) if (q.in && q.map === p.map && q.id !== p.id) r.push(this.pub(q)); return r; }
@@ -282,7 +293,7 @@ class Engine {
 
   join(id, acc, send) {
     if (this.P.has(id)) this.leave(id);
-    const def = S.newAcc(acc.name, acc.guest);
+    const def = S.newAcc(acc.name, acc.guest, acc.cls, acc.sex);
     for (const k in def) if (acc[k] === undefined) acc[k] = def[k];
     if (!S.MAPS[acc.pos.m] || !S.walk(acc.pos.m, acc.pos.x, acc.pos.y, acc.flags)) acc.pos = { m: 'town', x: 11, y: 12, d: 'd' };
     const s = S.stats(acc); acc.hp = Math.min(Math.max(1, acc.hp), s.mhp); acc.mp = Math.min(acc.mp, s.mmp);
@@ -456,17 +467,17 @@ class Engine {
     this.tx(p, { t: 'battle', kind: 'pve', boss: !!boss, en: en.map(e => ({ k: e.k, n: e.n, hp: e.hp, mx: e.mx })), me: this.me(p), x: p.x, y: p.y });
     this.pbusy(p);
   }
-  phys(atk, def) {
+  phys(atk, def, crit) {
     let d = atk * (0.85 + this.rand() * 0.3) - def * 0.6, c = false;
-    if (this.rand() < 0.06) { d *= 1.6; c = true; }
+    if (this.rand() < (crit || 0.06)) { d *= 1.6; c = true; }
     return [Math.max(1, Math.round(d)), c];
   }
   mag(pow, def) { return Math.max(1, Math.round(pow * (0.9 + this.rand() * 0.2) - def * 0.3)); }
   gainIp(o, dmg, mhp) { o.ip = Math.min(100, (o.ip || 0) + Math.round(dmg / mhp * 150)); }
-  validCmd(m, lv, mp, ip, inv, pvp) {
+  validCmd(m, a, mp, ip, inv, pvp) {
     const ok = pvp ? ['attack', 'guard', 'spell', 'special', 'surrender'] : ['attack', 'guard', 'spell', 'item', 'special', 'flee'];
     if (!ok.includes(m.c)) return 'Unbekannter Befehl.';
-    if (m.c === 'spell') { const sp = S.SPELLS[m.s]; if (!sp || lv < sp.lv) return 'Diesen Zauber kennst du nicht.'; if (mp < sp.mp) return 'Nicht genug MP.'; }
+    if (m.c === 'spell') { const sp = S.SPELLS[m.s]; if (!sp || !S.knows(a, m.s)) return 'Diesen Zauber kennst du nicht.'; if (mp < sp.mp) return 'Nicht genug MP.'; }
     if (m.c === 'item') { const it = S.ITEMS[m.i]; if (!it || it.t !== 'use' || !(inv[m.i] > 0)) return 'Diesen Gegenstand hast du nicht.'; }
     if (m.c === 'special' && ip < 100) return 'Die IP-Leiste ist noch nicht voll.';
     return null;
@@ -475,7 +486,7 @@ class Engine {
     if (p.duel) return this.duelCmd(p, m);
     const B = p.battle; if (!B) return;
     const a = p.acc, s = S.stats(a);
-    const bad = this.validCmd(m, a.lv, a.mp, a.ip || 0, a.inv, false);
+    const bad = this.validCmd(m, a, a.mp, a.ip || 0, a.inv, false);
     if (bad) return this.tx(p, { t: 'toast', text: bad });
     if (m.c === 'flee' && B.boss) return this.tx(p, { t: 'toast', text: 'Vor dem Wächter gibt es keine Flucht!' });
     const log = [], alive = () => B.en.filter(e => e.hp > 0);
@@ -515,7 +526,7 @@ class Engine {
     const tgt = (Number.isInteger(m.tg) && en[m.tg] && en[m.tg].hp > 0) ? m.tg : alive[0];
     const hurt = (i, d) => { en[i].hp = Math.max(0, en[i].hp - d); if (en[i].hp <= 0) log.push({ a: 'die', t: i }); };
     if (m.c === 'attack') {
-      const [d, c] = this.phys(s.atk, en[tgt].def); log.push({ a: 'hit', s: 'p', t: tgt, d, c }); hurt(tgt, d);
+      const [d, c] = this.phys(s.atk, en[tgt].def, s.crit); log.push({ a: 'hit', s: 'p', t: tgt, d, c }); hurt(tgt, d);
     } else if (m.c === 'guard') log.push({ a: 'grd', s: 'p' });
     else if (m.c === 'spell') {
       const sp = S.SPELLS[m.s]; a.mp -= sp.mp;
@@ -588,12 +599,12 @@ class Engine {
   on_duel_req(p, m) { this.invite(p, m, 'duel'); }
   on_duel_resp(p, m) {
     const q = this.accept(p, m, 'duel'); if (!q) return;
-    const mk = x => { const s = S.stats(x.acc); return { id: x.id, name: x.acc.name, lv: x.acc.lv, hp: s.mhp, mhp: s.mhp, mp: s.mmp, mmp: s.mmp, ip: 0, atk: s.atk, def: s.def, agi: s.agi, int: s.int }; };
+    const mk = x => { const s = S.stats(x.acc); return { id: x.id, name: x.acc.name, lv: x.acc.lv, cls: x.acc.cls, crit: s.crit, hp: s.mhp, mhp: s.mhp, mp: s.mmp, mmp: s.mmp, ip: 0, atk: s.atk, def: s.def, agi: s.agi, int: s.int }; };
     const D = { A: mk(q), B: mk(p), cmd: {}, round: 0, timer: null, done: false };
     q.duel = p.duel = D;
     for (const [me, op] of [['A', 'B'], ['B', 'A']]) {
       const x = this.P.get(D[me].id);
-      this.tx(x, { t: 'battle', kind: 'pvp', en: [{ k: 'hero', n: D[op].name, hp: D[op].hp, mx: D[op].mhp, col: this.P.get(D[op].id).col }], me: this.duelMe(x, D[me]), x: x.x, y: x.y });
+      this.tx(x, { t: 'battle', kind: 'pvp', en: [{ k: 'hero', n: D[op].name, hp: D[op].hp, mx: D[op].mhp, col: this.P.get(D[op].id).col, cls: D[op].cls, sex: this.P.get(D[op].id).acc.sex }], me: this.duelMe(x, D[me]), x: x.x, y: x.y });
     }
     this.pbusy(p); this.pbusy(q);
     this.duelTimer(D);
@@ -610,7 +621,7 @@ class Engine {
   duelCmd(p, m) {
     const D = p.duel, side = D.A.id === p.id ? 'A' : 'B', me = D[side];
     if (D.cmd[side]) return;
-    const bad = this.validCmd(m, me.lv, me.mp, me.ip, {}, true);
+    const bad = this.validCmd(m, me, me.mp, me.ip, {}, true);
     if (bad) return this.tx(p, { t: 'toast', text: bad });
     D.cmd[side] = { c: m.c, s: m.s };
     this.tx(p, { t: 'bwait' });
@@ -626,7 +637,7 @@ class Engine {
       const hit = d => { if (og) d = Math.max(1, Math.round(d / 2)); op.hp = Math.max(0, op.hp - d); this.gainIp(op, d, op.mhp); if (op.hp <= 0) { loser = o; log.push({ a: 'die', t: o }); } return d; };
       if (c.c === 'surrender') { log.push({ a: 'sur', s: k }); loser = k; break; }
       if (c.c === 'guard') log.push({ a: 'grd', s: k });
-      else if (c.c === 'attack') { const [d, cr] = this.phys(me.atk, op.def); log.push({ a: 'hit', s: k, t: o, d: 0, c: cr }); log[log.length - 1].d = hit(d); }
+      else if (c.c === 'attack') { const [d, cr] = this.phys(me.atk, op.def, me.crit); log.push({ a: 'hit', s: k, t: o, d: 0, c: cr }); log[log.length - 1].d = hit(d); }
       else if (c.c === 'special') { me.ip = 0; const [d] = this.phys(me.atk * 1.8, op.def); const e = { a: 'spc', s: k, t: [o], d: [0] }; log.push(e); e.d[0] = hit(d); }
       else if (c.c === 'spell') {
         const sp = S.SPELLS[c.s]; me.mp -= sp.mp;

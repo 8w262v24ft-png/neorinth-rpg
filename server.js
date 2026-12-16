@@ -33,8 +33,17 @@ if (TEST_LOGIN) console.warn('!!! INSECURE_TEST_LOGIN aktiv – nur lokal verwen
 // ---------------- Speicher ----------------
 let db = { acc: {}, day: { d: '', n: 0 } };
 try { db = JSON.parse(fs.readFileSync(FILE, 'utf8')); } catch { /* neuer Start */ }
-db.acc = db.acc || {}; db.day = db.day || { d: '', n: 0 };
-for (const a of Object.values(db.acc)) if (a.v !== 3) { a.gold = 0; delete a.paid; a.v = 3; a.hist = []; }   // gold = noch nicht ausgezahlte Beute
+db.day = db.day || { d: '', n: 0 }; db.heroes = db.heroes || {}; db.wallets = db.wallets || {};
+const MAX_HEROES = 6;
+// Umstellung: früher ein Held pro Wallet (db.acc) – jetzt bis zu 6 Helden pro Wallet
+for (const [addr, a] of Object.entries(db.acc || {})) {
+  if (!a.name) continue;
+  if (a.v !== 3) { a.gold = 0; delete a.paid; a.v = 3; a.hist = []; }
+  const id = crypto.randomBytes(6).toString('hex'); a.owner = addr; a.cls = a.cls || 'krieger'; a.sex = a.sex || 'm';
+  db.heroes[id] = a; (db.wallets[addr] = db.wallets[addr] || { list: [], active: null }).list.push(id);
+}
+delete db.acc;
+const cur = addr => { const w = db.wallets[addr]; return w && w.active ? db.heroes[w.active] : null; };   // aktiver Held einer Wallet
 let dirty = false;
 function save() {
   if (!dirty) return; dirty = false;
@@ -46,7 +55,7 @@ for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => { save(); process
 
 // ---------------- Engine ----------------
 const engine = new S.Engine({
-  accounts: () => Object.values(db.acc),
+  accounts: () => Object.values(db.heroes),
   log: e => console.error(e),
   earnCap: p => p.acc.guest ? Infinity : EARN_CAP,
   noTradeGold: true,
@@ -83,10 +92,8 @@ setInterval(() => {
 function newSession(addr) {
   const token = crypto.randomBytes(24).toString('hex');
   sessions.set(token, { addr, exp: Date.now() + 12 * 3600e3 });
-  if (!db.acc[addr]) {
-    const a = db.acc[addr] = S.newAcc(null, false); a.pos.x = 9 + crypto.randomInt(7); a.gold = 0; a.v = 3; a.hist = []; dirty = true;
-  }
-  return { token, needName: !db.acc[addr].name };
+  if (!db.wallets[addr]) { db.wallets[addr] = { list: [], active: null }; dirty = true; }
+  return { token };
 }
 
 // ---------------- Auszahlungen (eine Warteschlange, damit die Sequenz stimmt) ----------------
@@ -147,8 +154,7 @@ setInterval(() => { for (const id of byId.keys()) if (!id.startsWith('g:')) push
 
 // ---- Beute: wird gesammelt und gebündelt in Elmsfeld ausgezahlt ----
 const lootBusy = new Map();
-function payLoot(addr) {
-  const acc = db.acc[addr];
+function payLoot(addr, acc = cur(addr)) {
   if (lootBusy.has(addr)) return lootBusy.get(addr);
   if (!acc || acc.guest || !E.MNEMONIC || acc.gold < LOOT_MIN) return Promise.resolve();
   const n = acc.gold; acc.gold = 0; dirty = true; save();
@@ -190,7 +196,7 @@ async function startCharge(p, req) {
       fee: { amount: [{ denom: DENOM, amount: BUY_FEE.toString() }], gas: String(BUY_GAS) },
       msgs: [{ type: 'cosmos-sdk/MsgSend', value: { from_address: addr, to_address: game, amount: [{ denom: DENOM, amount: price.toString() }] } }],
       memo: 'Neorinth: ' + req.label };
-    pendingSign.set(addr, { id, req, doc, exp: Date.now() + 180e3 });
+    pendingSign.set(addr, { id, req, doc, hero: db.wallets[addr].active, exp: Date.now() + 180e3 });
     engine.tx(p, { t: 'sign', id, doc, label: req.label, price: price.toString(), fee: BUY_FEE.toString(), total: total.toString() });
   } catch (e) { toast('Kauf nicht möglich: ' + String(e.message || e).slice(0, 120)); }
 }
@@ -223,17 +229,18 @@ async function finishSign(c, m) {
     const r = await broadcast(await buildAminoTx(s, sig));
     if (!r.ok) throw new Error('Die Zahlung ist noch nicht bestätigt (Tx ' + r.hash.slice(0, 10) + '…). Prüfe später deine Wallet.');
     const fee = (s.fee.amount || []).filter(x => x.denom === DENOM).reduce((t, x) => t + BigInt(x.amount), 0n);
-    hist(db.acc[addr], { k: 'buy', label: ps.req.label, total: (BigInt(d.msgs[0].value.amount[0].amount) + fee).toString(), tx: r.hash });
+    const hero = db.heroes[ps.hero];
+    if (hero) hist(hero, { k: 'buy', label: ps.req.label, total: (BigInt(d.msgs[0].value.amount[0].amount) + fee).toString(), tx: r.hash });
     const p = engine.P.get(addr);
-    if (p) engine.grant(p, ps.req);
-    else if (ps.req.kind === 'buy') { const a = db.acc[addr]; a.inv[ps.req.i] = (a.inv[ps.req.i] || 0) + 1; }
+    if (p && p.acc === hero) engine.grant(p, ps.req);
+    else if (hero && ps.req.kind === 'buy') hero.inv[ps.req.i] = (hero.inv[ps.req.i] || 0) + 1;
     dirty = true; save();
     c.send({ t: 'buy_res', ok: true, label: ps.req.label, tx: r.hash });
   } catch (e) { c.send({ t: 'buy_res', ok: false, err: String(e.message || e).slice(0, 160) }); console.error('Kauf', addr, e.message); }
   pushBal(addr);
 }
 async function walletInfo(c) {
-  const acc = db.acc[c.id];
+  const acc = cur(c.id);
   if (!acc || acc.guest) return c.send({ t: 'wallet', guest: true });
   const bal = await pushBal(c.id);
   c.send({ t: 'wallet', bal: bal === null ? null : bal.toString(), loot: acc.gold, earnLeft: Math.max(0, EARN_CAP - ((acc.earn && acc.earn.d === today()) ? acc.earn.n : 0)),
@@ -325,6 +332,7 @@ class Conn {
     if (!m || typeof m !== 'object') return;
     if (this.id && m.t === 'wallet') return walletInfo(this);
     if (this.id && m.t === 'signed') return finishSign(this, m);
+    if (this.id && m.t === 'switch') return switchHero(this);
     if (this.id) return engine.handle(this.id, m);
     hello(this, m);
   }
@@ -342,30 +350,56 @@ function enter(c, id, acc) {
   const p = engine.join(id, acc, m => c.send(m));
   if (!acc.guest) pushBal(id);
 }
+function heroList(addr) {
+  return db.wallets[addr].list.map(id => { const h = db.heroes[id]; return { id, name: h.name, cls: h.cls, sex: h.sex, lv: h.lv, place: S.MAPS[h.pos.m] ? S.MAPS[h.pos.m].name : '' }; });
+}
+function sendHeroes(c, extra) { c.send({ t: 'heroes', list: heroList(c.addr), max: MAX_HEROES, ...extra }); }
+function switchHero(c) {
+  const addr = c.id; if (!addr || addr.startsWith('g:')) return;
+  byId.delete(addr); engine.leave(addr); pendingSign.delete(addr); payLoot(addr); save();
+  c.id = null; sendHeroes(c);
+}
 function hello(c, m) {
   if (m.t === 'hello' && m.guest) {
     let guests = 0; for (const x of byId.keys()) if (x.startsWith('g:')) guests++;
     if (guests >= 60) { c.send({ t: 'fatal', text: 'Zu viele Gäste online. Verbinde deine Wallet.' }); return c.close(); }
     const id = 'g:' + crypto.randomBytes(6).toString('hex');
-    const ga = S.newAcc('Gast-' + (1000 + crypto.randomInt(9000)), true); ga.pos.x = 9 + crypto.randomInt(7);
+    const ga = S.newAcc('Gast-' + (1000 + crypto.randomInt(9000)), true, m.cls, m.sex); ga.pos.x = 9 + crypto.randomInt(7);
     return enter(c, id, ga);
   }
   if (m.t === 'hello') {
     const s = sessions.get(m.token);
     if (!s || s.exp < Date.now()) { c.send({ t: 'fatal', text: 'Anmeldung abgelaufen. Bitte neu verbinden.' }); return c.close(); }
-    c.addr = s.addr;
-    const acc = db.acc[s.addr];
-    if (!acc.name) return c.send({ t: 'needname' });
-    return enter(c, s.addr, acc);
+    c.addr = s.addr; db.wallets[c.addr] = db.wallets[c.addr] || { list: [], active: null };
+    return sendHeroes(c);
   }
-  if (m.t === 'setname' && c.addr) {
-    const acc = db.acc[c.addr]; if (acc.name) return;
+  if (!c.addr) return;
+  const w = db.wallets[c.addr];
+  if (m.t === 'create') {
+    if (w.list.length >= MAX_HEROES) return sendHeroes(c, { err: 'Du hast schon ' + MAX_HEROES + ' Helden. Lösche zuerst einen.' });
     const name = typeof m.name === 'string' ? m.name.trim().replace(/\s+/g, ' ') : '';
-    if (!NAME_RE.test(name) || /^gast/i.test(name)) return c.send({ t: 'needname', err: '3 bis 14 Zeichen: Buchstaben, Zahlen, Leerzeichen, _ oder -.' });
+    if (!NAME_RE.test(name) || /^gast/i.test(name)) return sendHeroes(c, { err: 'Name: 3 bis 14 Zeichen, Buchstaben, Zahlen, Leerzeichen, _ oder -.' });
+    if (!S.CLS[m.cls] || (m.sex !== 'm' && m.sex !== 'w')) return sendHeroes(c, { err: 'Bitte Klasse und Geschlecht wählen.' });
     const low = name.toLowerCase();
-    if (Object.values(db.acc).some(a => a.name && a.name.toLowerCase() === low)) return c.send({ t: 'needname', err: 'Dieser Name ist schon vergeben.' });
-    acc.name = name; dirty = true; save();
-    return enter(c, c.addr, acc);
+    if (Object.values(db.heroes).some(h => h.name.toLowerCase() === low)) return sendHeroes(c, { err: 'Der Name »' + name + '« ist schon vergeben.' });
+    const h = S.newAcc(name, false, m.cls, m.sex); h.pos.x = 9 + crypto.randomInt(7); h.gold = 0; h.v = 3; h.hist = []; h.owner = c.addr;
+    const st = S.stats(h); h.hp = st.mhp; h.mp = st.mmp;
+    const id = crypto.randomBytes(6).toString('hex');
+    db.heroes[id] = h; w.list.push(id); dirty = true; save();
+    return sendHeroes(c, { created: id });
+  }
+  if (m.t === 'delete') {
+    const k = w.list.indexOf(m.id); if (k < 0) return;
+    const h = db.heroes[m.id];
+    payLoot(c.addr, h);                                  // offene Beute vorher auszahlen
+    w.list.splice(k, 1); delete db.heroes[m.id]; if (w.active === m.id) w.active = null;
+    dirty = true; save();
+    return sendHeroes(c, { info: h.name + ' wurde gelöscht.' });
+  }
+  if (m.t === 'play') {
+    if (!w.list.includes(m.id)) return sendHeroes(c);
+    w.active = m.id; dirty = true;
+    return enter(c, c.addr, db.heroes[m.id]);
   }
 }
 server.on('upgrade', (req, sock) => {

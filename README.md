@@ -6,6 +6,11 @@ Multiplayer-Rollenspiel im Stil klassischer SNES-RPGs mit Keplr-Login und Belohn
 - Build: `npm install`
 - Start: `npm start`
 
+## Helden
+- Nach dem Keplr-Login wählt man einen Helden oder erschafft einen neuen: Name, Klasse (Krieger, Magier, Priester, Schurke) und Held oder Heldin.
+- Bis zu 6 Helden pro Wallet. Jeder Name existiert nur einmal im ganzen Spiel. Helden lassen sich löschen (offene Beute wird vorher ausgezahlt) und im Menü wechseln.
+- Helden werden auf dem Server gespeichert (`DATA_FILE`). Ohne Persistent Disk sind sie nach jedem Neustart oder Deploy weg.
+
 ## NEORINTH als Spielwährung
 - Das Geld liegt immer in der Wallet des Spielers. Das Spiel zeigt den Kontostand direkt von der Chain an.
 - **Kaufen** (Händler, Schmied, Gasthaus): Der Preis inklusive Gebühr wird genau angezeigt. Der Spieler bestätigt die Überweisung an die Spiel-Wallet in Keplr, der Server sendet sie ab und gibt den Gegenstand erst nach Bestätigung auf der Chain heraus.
