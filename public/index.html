@@ -39,7 +39,7 @@ button:disabled{color:#7f86b8}
 #chatfeed div{transition:opacity 1s}
 #chatfeed b{color:var(--gold);font-weight:normal}
 /* Steuerung */
-#pad{position:absolute;left:calc(var(--u)*6);bottom:calc(var(--u)*8);width:calc(var(--u)*66);height:calc(var(--u)*66)}
+#pad{display:none!important;position:absolute;left:calc(var(--u)*6);bottom:calc(var(--u)*8);width:calc(var(--u)*66);height:calc(var(--u)*66)}
 #pad button{position:absolute;width:calc(var(--u)*22);height:calc(var(--u)*22);background:#0b1240b0;border:calc(var(--u)*1) solid #f2f4ffb0;display:flex;align-items:center;justify-content:center;font-size:1.4em;padding:0}
 #pad button.on{background:#5b6fe0d0}
 #pU{left:calc(var(--u)*22);top:0}#pD{left:calc(var(--u)*22);bottom:0}#pL{left:0;top:calc(var(--u)*22)}#pR{right:0;top:calc(var(--u)*22)}
@@ -395,7 +395,7 @@ function handle(m) {
   switch (m.t) {
     case 'init': myId = m.id; me = m.me; enterMap(m.m, m.x, m.y, m.d, m.blk, m.players); startWorld(); break;
     case 'map': enterMap(m.m, m.x, m.y, m.d, m.blk, m.players); waitMap = false; break;
-    case 'pos': px = m.x; py = m.y; pd = m.d; blk = m.blk; tw = null; break;
+    case 'pos': px = m.x; py = m.y; pd = m.d; blk = m.blk; tw = null; route = []; break;
     case 'me': me = m.me; hud(); if (panelKind) refreshPanel(); break;
     case 'pj': others.set(m.p.id, { ...m.p, rx: m.p.x, ry: m.p.y, mv: 0 }); if (panelKind === 'players') refreshPanel(); break;
     case 'pl': others.delete(m.id); if (panelKind === 'players') refreshPanel(); break;
@@ -534,12 +534,14 @@ function createForm(kind, err) {
 
 // ===================== Welt// ===================== Welt =====================
 function startWorld() {
+  if (!hintShown) { hintShown = true; setTimeout(() => toast('Tippe auf ein Feld, um dorthin zu laufen, oder ziehe mit dem Finger wie mit einem Joystick.'), 2300); }
   mode = 'world'; $('title').classList.add('hidden');
   ['hud', 'pad', 'acts'].forEach(i => $(i).classList.remove('hidden'));
   hud();
   if (!online) toast('Vorschau ohne Server: Handel, Duelle und Belohnungen gibt es erst online.');
 }
 function enterMap(m, X, Y, d, b, players) {
+  route = []; held = null; joy = null;
   mapId = m; px = X; py = Y; pd = d; blk = b; tw = null; others.clear();
   for (const p of players || []) others.set(p.id, { ...p, rx: p.x, ry: p.y, mv: 0 });
   closeAllUi();
@@ -557,17 +559,79 @@ function hud() {
 }
 const uiOpen = () => !$('dlg').classList.contains('hidden') || !$('panel').classList.contains('hidden') || !$('modal').classList.contains('hidden');
 function tryStep(d) {
-  if (mode !== 'world' || uiOpen() || waitMap || !me) return;
-  const now = performance.now(); if (tw || now - lastStep < 150) return;
+  if (mode !== 'world' || uiOpen() || waitMap || !me) return 'no';
+  const now = performance.now(); if (tw || now - lastStep < 150) return 'wait';
   lastStep = now;
   const r = S.step(mapId, px, py, d, me.flags, blk);
   pd = d;
   send({ t: 'move', d });
-  if (!r || !r.ok) { held = null; lastStep = now + 250; return; }
+  if (!r || !r.ok) { held = null; lastStep = now + 250; return 'bump'; }
   tw = { fx: px, fy: py, t0: now, dur: 150 };
   px = r.x; py = r.y; if (r.blk) blk = r.blk;
   if (r.exit) waitMap = true, setTimeout(() => waitMap = false, 2500);
+  return 'moved';
 }
+// ---- Laufen per Antippen (Wegsuche) und per Ziehen (Joystick) ----
+let route = [], mark = null, cam = { ox: 0, oy: 0 }, joy = null, hintShown = false;
+const ACT_TILES = new Set('ISWNQCLDXghc'.split(''));
+function findPath(tx, ty) {
+  const M = S.MAPS[mapId], f = me.flags;
+  if (!M || ty < 0 || ty >= M.rows.length || tx < 0 || tx >= M.rows[0].length) return null;
+  const key = (x, y) => x + ',' + y, prev = new Map([[key(px, py), null]]), Q = [[px, py]];
+  while (Q.length) {                                   // Breitensuche über begehbare Felder
+    const [x, y] = Q.shift();
+    for (const d of 'udlr') {
+      const r = S.step(mapId, x, y, d, f, blk);
+      if (!r || !r.ok || r.blk) continue;
+      const k = key(r.x, r.y); if (prev.has(k)) continue;
+      prev.set(k, [x, y, d]);
+      if (!r.exit) Q.push([r.x, r.y]);
+    }
+  }
+  const pathTo = (x, y) => { const out = []; let k = key(x, y); if (!prev.has(k)) return null; let c = prev.get(k); while (c) { out.unshift(c[2]); k = key(c[0], c[1]); c = prev.get(k); } return out; };
+  const ch = S.tile(mapId, tx, ty), isBlk = blk && blk[0] === tx && blk[1] === ty;
+  if (!isBlk && S.walk(mapId, tx, ty, f, blk)) return pathTo(tx, ty);
+  // Ziel ist ein Gegenstand, eine Person oder ein Hindernis: daneben stellen und anstoßen
+  let best = null;
+  for (const d of 'udlr') {
+    const D = S.DIRS[d], ax = tx - D[0], ay = ty - D[1];
+    const cands = [[ax, ay]];
+    if (S.tile(mapId, ax, ay) === 'c') cands.push([ax - D[0], ay - D[1]]);   // über die Theke sprechen
+    for (const [sx, sy] of cands) {
+      const pth = (sx === px && sy === py) ? [] : pathTo(sx, sy);
+      if (pth && (!best || pth.length < best.length)) best = (ACT_TILES.has(ch) || isBlk) ? pth.concat(d) : pth;
+    }
+  }
+  return best;
+}
+function tapTile(lx, ly) {
+  if (mode !== 'world' || !me || uiOpen()) return;
+  const tx = Math.floor((lx - cam.ox) / TS), ty = Math.floor((ly - cam.oy) / TS);
+  if (tx === px && ty === py) return;
+  const p = findPath(tx, ty);
+  mark = { x: tx, y: ty, t: performance.now(), ok: !!(p && p.length) };
+  route = p || []; held = null;
+}
+cv.addEventListener('pointerdown', e => {
+  if (mode !== 'world') return;
+  const r = cv.getBoundingClientRect(), lx = (e.clientX - r.left) / r.width * W, ly = (e.clientY - r.top) / r.height * H;
+  joy = { id: e.pointerId, ox: lx, oy: ly, x: lx, y: ly, on: false };
+  try { cv.setPointerCapture(e.pointerId); } catch { }
+});
+cv.addEventListener('pointermove', e => {
+  if (!joy || joy.id !== e.pointerId) return;
+  const r = cv.getBoundingClientRect(); joy.x = (e.clientX - r.left) / r.width * W; joy.y = (e.clientY - r.top) / r.height * H;
+  const dx = joy.x - joy.ox, dy = joy.y - joy.oy;
+  if (!joy.on && Math.hypot(dx, dy) > 9) { joy.on = true; route = []; }
+  if (joy.on && Math.hypot(dx, dy) > 6) held = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'r' : 'l') : (dy > 0 ? 'd' : 'u');
+});
+const joyEnd = e => {
+  if (!joy || joy.id !== e.pointerId) return;
+  if (!joy.on && e.type === 'pointerup') tapTile(joy.ox, joy.oy);
+  if (joy.on) held = null;
+  joy = null;
+};
+cv.addEventListener('pointerup', joyEnd); cv.addEventListener('pointercancel', joyEnd);
 function bindPad(id, d) {
   const b = $(id);
   const on = e => { e.preventDefault(); held = d; b.classList.add('on'); tryStep(d); };
@@ -593,7 +657,7 @@ function drawWorld(t) {
   const dx0 = mw < W ? Math.round((W - mw) / 2) : 0, dy0 = mh < H ? Math.round((H - mh) / 2) : 0;
   x.fillStyle = '#000'; x.fillRect(0, 0, W, H);
   x.drawImage(mapLayer(mapId, me.flags), cx, cy, Math.min(W, mw), Math.min(H, mh), dx0, dy0, Math.min(W, mw), Math.min(H, mh));
-  const ox = dx0 - cx, oy = dy0 - cy;
+  const ox = dx0 - cx, oy = dy0 - cy; cam.ox = ox; cam.oy = oy;
   // Wasser glitzert
   const x0 = Math.floor(cx / TS), y0 = Math.floor(cy / TS);
   for (let Y = y0; Y < y0 + 22; Y++) for (let X = x0; X < x0 + 13; X++) if (S.tile(mapId, X, Y) === '~' && mapId !== 'town') { const p = (t / 600 + hash(X, Y, 9) * 6) % 6; if (p < 1) { x.fillStyle = '#ffffffa0'; x.fillRect(X * TS + ox + 3 + p * 6, Y * TS + oy + 6 + hash(X, Y, 2) * 6, 3, 1); } }
@@ -610,6 +674,8 @@ function drawWorld(t) {
   }
   ents.push({ y: ry, f: () => drawChar(palFor({ col: colorMe(), cls: me.cls, sex: me.sex }), pd, tw ? 1 + Math.floor(t / 110) % 2 : 0, rx * TS + ox, ry * TS + oy, { name: me.name, id: myId, me: true }) });
   ents.sort((a, b) => a.y - b.y).forEach(e => e.f());
+  if (mark && t - mark.t < 600) { const a = 1 - (t - mark.t) / 600; x.strokeStyle = mark.ok ? `rgba(255,216,107,${a})` : `rgba(255,107,107,${a})`; x.lineWidth = 1; x.strokeRect(mark.x * TS + ox + 1.5, mark.y * TS + oy + 1.5, TS - 3, TS - 3); }
+  if (joy && joy.on) { x.fillStyle = 'rgba(255,255,255,.12)'; x.beginPath(); x.arc(joy.ox, joy.oy, 16, 0, 7); x.fill(); const dx = joy.x - joy.ox, dy = joy.y - joy.oy, m = Math.hypot(dx, dy) || 1, k = Math.min(1, 14 / m); x.fillStyle = 'rgba(255,255,255,.35)'; x.beginPath(); x.arc(joy.ox + dx * k, joy.oy + dy * k, 7, 0, 7); x.fill(); }
 }
 function colorMe() { let h = 0; for (const c of String(myId)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h % 360; }
 function drawChar(pal, d, fr, X, Y, o) {
@@ -753,7 +819,7 @@ function priceInfo(coins) {
   return { label: fmtN(coins), detail: `inkl. Gebühr genau ${fmtB(t)}`, can: have === null || have >= t };
 }
 function openHelp() {
-  panel('HILFE', `<p>Steuerkreuz: laufen. Laufe gegen Bewohner, Truhen, Hebel oder Türen, um sie zu benutzen.</p>
+  panel('HILFE', `<p>Tippe auf ein Feld, und dein Held läuft dorthin. Tippst du auf Bewohner, Händler, Truhen, Hebel oder Türen, läuft er hin und benutzt sie. Oder ziehe mit dem Finger wie mit einem Joystick.</p>
     <p>In Wiesen und in der Moosgrotte lauern Monster. Kämpfe sind rundenbasiert.</p>
     <p>IP füllt sich, wenn du Schaden nimmst. Bei 100 IP kannst du einen Spezialangriff auf alle Gegner einsetzen.</p>
     <p>Moosgrotte: Hebel, Schlüssel und ein Steinblock auf einer Bodenplatte öffnen den Weg. Steckt der Block fest, verlasse die Grotte und komm zurück.</p>
@@ -819,6 +885,7 @@ function renderTrade() {
 function endTrade(m) { trade = null; closePanel(); showDlg(m.why); }
 // ===================== Kampf =====================
 function startBattle(m) {
+  route = []; joy = null;
   closeAllUi(); closeModal(); held = null; tw = null; $('toast').classList.add('hidden');
   if (m.x !== undefined) { px = m.x; py = m.y; }
   mode = 'battle';
@@ -984,7 +1051,11 @@ function drawTitle(t) {
 function loop(t) {
   frameT = t; x.setTransform(SC, 0, 0, SC, 0, 0); x.imageSmoothingEnabled = false;
   if (mode === 'battle' && B) drawBattle(t);
-  else if (mode === 'world' && me) { if (held && !tw) tryStep(held); drawWorld(t); }
+  else if (mode === 'world' && me) {
+    if (held && !tw) tryStep(held);
+    else if (route.length && !tw) { const r = tryStep(route[0]); if (r === 'moved') route.shift(); else if (r === 'bump' || r === 'no') route = []; }
+    drawWorld(t);
+  }
   else drawTitle(t);
   requestAnimationFrame(loop);
 }
