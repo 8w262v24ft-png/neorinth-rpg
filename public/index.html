@@ -1314,8 +1314,8 @@ function drawBattle(t) {
 // ===================== Hauptschleife =====================
 // Startbildschirm: Hintergrund je Format (Handy hoch, PC breit), Logo separat darüber
 const START = {
-  handy: { src: 'sprites/start_handy.jpg', w: 965, h: 1630, lx: 487, ly: 230, lw: 885 },   // lx/ly/lw: Mitte und Breite des Logo-Platzes im Bild
-  pc: { src: 'sprites/start_pc.jpg', w: 1672, h: 941, lx: 832, ly: 138, lw: 675 },
+  handy: { src: 'sprites/start_handy.jpg', w: 965, h: 1630, lx: 487, ly: 229, lw: 1080 },   // lx/ly/lw: Mitte und Breite des Logos im Bild (deckt das alte Logo ganz ab)
+  pc: { src: 'sprites/start_pc.jpg', w: 1672, h: 941, lx: 832, ly: 138, lw: 810 },
   logo: { src: 'sprites/logo.webp', w: 1200, h: 400 }
 };
 for (const k in START) { const o = START[k]; o.img = new Image(); o.img.onload = () => { o.ok = true; }; o.img.src = o.src; }
@@ -1326,7 +1326,7 @@ function drawTitle(t) {
   if (bg.ok) {
     s = Math.max(W / bg.w, H / bg.h); ox = (W - bg.w * s) / 2; oy = Math.min(0, (H - bg.h * s) * 0.15);   // oben verankert, damit der Logo-Platz sichtbar bleibt
     x.drawImage(bg.img, ox, oy, bg.w * s, bg.h * s);
-    lx = ox + bg.lx * s; ly = oy + bg.ly * s; lw = Math.min(bg.lw * s * 1.06, W - 8);
+    lx = ox + bg.lx * s; ly = oy + bg.ly * s; lw = bg.lw * s;   // genau so gross wie im Bild, damit das alte Logo verdeckt bleibt
   } else {
     const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#2a5bd8'); g.addColorStop(1, '#a9c8ff'); x.fillStyle = g; x.fillRect(0, 0, W, H);
   }
