@@ -62,6 +62,9 @@ button:disabled{color:#7f86b8}
 .cnt b{display:inline-block;min-width:2.4em;text-align:center;font-weight:normal}
 .cnt button{min-width:calc(var(--u)*14);text-align:center;padding:calc(var(--u)*1) 0;border:calc(var(--u)*.5) solid #f2f4ff60}
 input{font:inherit;color:var(--ink);background:#0007;border:calc(var(--u)*.5) solid #f2f4ffa0;border-radius:calc(var(--u)*2);padding:calc(var(--u)*2) calc(var(--u)*3);width:100%;user-select:text;-webkit-user-select:text}
+.hairs{display:flex;flex-wrap:wrap;justify-content:center;gap:calc(var(--u)*1.6);margin-top:calc(var(--u)*1.5)}
+.hairs button{width:calc(var(--u)*10.5);height:calc(var(--u)*10.5);min-width:0;padding:0;border-radius:50%;border:calc(var(--u)*.7) solid #0006}
+.hairs button.sel{border-color:var(--gold);box-shadow:0 0 0 calc(var(--u)*.7) #fff8}
 #modal{position:absolute;z-index:30;left:calc(var(--u)*10);right:calc(var(--u)*10);top:40%;text-align:center;font-size:1.1em}
 #modal .btns{display:flex;justify-content:center;gap:calc(var(--u)*6);margin-top:calc(var(--u)*4)}
 #modal .btns button{border:calc(var(--u)*.5) solid #f2f4ff80;text-align:center}
@@ -427,12 +430,40 @@ const HD = {   // je Figur: Atlas, Höhe im Spiel (H, Spielpixel Kopf bis Fuss)
   priester: { file: 'priester', H: 26, m: {"h":199,"f":{"walk_d_0":[0,0,122,201,72.8,200.9],"walk_d_1":[124,0,122,201,73.2,200.9],"walk_d_2":[248,0,121,201,73.4,200.9],"walk_d_3":[371,0,122,201,73.6,200.9],"walk_u_0":[495,0,121,201,47.9,200.9],"walk_u_1":[618,0,120,201,47.4,200.9],"walk_u_2":[740,0,120,201,47.3,200.9],"walk_u_3":[862,0,120,201,47.0,200.9],"walk_r_0":[984,0,114,199,52.2,199.4],"walk_r_1":[1100,0,117,199,55.4,198.7],"walk_r_2":[1219,0,110,199,48.5,198.7],"walk_r_3":[1331,0,112,199,50.4,198.7],"idle_d_0":[1445,0,122,199,72.7,199.4],"idle_d_1":[1569,0,122,200,72.9,200.2],"idle_d_2":[1693,0,122,199,73.2,199.4],"idle_d_3":[1817,0,122,200,73.3,200.2],"attack_0":[0,203,124,189,43.6,188.6],"attack_1":[126,203,162,181,50.4,181.4],"attack_2":[290,203,196,175,56.2,175.0],"attack_3":[488,203,154,180,52.2,180.0],"cast_0":[644,203,120,187,42.1,187.2],"cast_1":[766,203,132,199,50.4,198.7],"cast_2":[900,203,123,204,51.8,205.2],"cast_3":[1025,203,126,195,46.1,195.1],"hit_0":[1153,203,134,187,53.6,187.2],"hit_1":[1289,203,160,199,83.5,199.4],"hit_2":[1451,203,142,174,49.7,175.0],"hit_3":[1595,203,120,186,42.5,186.5],"death_0":[1717,203,134,175,44.3,175.0],"death_1":[1853,203,150,171,57.2,170.6],"death_2":[0,409,174,156,65.5,155.5],"death_3":[176,409,223,95,110.9,95.0],"fx_orb_0":[401,409,63,67,31.5,33.5],"fx_orb_1":[466,409,113,92,56.5,46.0],"fx_orb_2":[581,409,173,99,86.5,49.5],"fx_orb_3":[756,409,194,104,97.0,52.0],"fx_circle_0":[952,409,136,83,68.0,41.5],"fx_circle_1":[1090,409,164,120,82.0,60.0],"fx_circle_2":[1256,409,187,154,93.5,77.0],"fx_circle_3":[1445,409,207,179,103.5,89.5],"fx_burst_0":[1654,409,80,81,40.0,40.5],"fx_burst_1":[1736,409,155,132,77.5,66.0],"fx_burst_2":[0,590,208,176,104.0,88.0],"fx_burst_3":[210,590,169,116,84.5,58.0]},"a":{"idle_d":["idle_d_0","idle_d_1","idle_d_2","idle_d_3"],"idle_u":["walk_u_0"],"idle_r":["walk_r_0"],"walk_d":["walk_d_0","walk_d_1","walk_d_2","walk_d_3"],"walk_u":["walk_u_0","walk_u_1","walk_u_2","walk_u_3"],"walk_r":["walk_r_0","walk_r_1","walk_r_2","walk_r_3"],"attack":["attack_0","attack_1","attack_2","attack_3"],"cast":["cast_0","cast_1","cast_2","cast_3"],"hit":["hit_0","hit_1","hit_2","hit_3"],"death":["death_0","death_1","death_2","death_3"],"front":["idle_d_0"],"fx_orb":["fx_orb_0","fx_orb_1","fx_orb_2","fx_orb_3"],"fx_circle":["fx_circle_0","fx_circle_1","fx_circle_2","fx_circle_3"],"fx_burst":["fx_burst_0","fx_burst_1","fx_burst_2","fx_burst_3"]}} },
   priesterin: { file: 'priesterin', H: 28.1, m: {"h":198,"f":{"walk_d_0":[0,0,117,199,50.2,198.7],"walk_d_1":[119,0,116,199,48.0,198.7],"walk_d_2":[237,0,116,199,49.2,198.7],"walk_d_3":[355,0,116,198,48.4,198.7],"walk_u_0":[473,0,112,198,62.6,198.0],"walk_u_1":[587,0,112,199,63.1,198.7],"walk_u_2":[701,0,112,198,63.2,198.0],"walk_u_3":[815,0,112,199,63.4,198.7],"walk_r_0":[929,0,112,198,55.8,198.0],"walk_r_1":[1043,0,112,198,55.8,198.0],"walk_r_2":[1157,0,112,198,55.7,198.0],"walk_r_3":[1271,0,111,197,56.0,197.3],"idle_d_0":[1384,0,115,198,48.2,198.0],"idle_d_1":[1501,0,116,199,49.3,198.7],"idle_d_2":[1619,0,116,199,48.0,198.7],"idle_d_3":[1737,0,116,197,48.9,197.3],"attack_0":[1855,0,122,193,55.4,193.0],"attack_1":[0,201,146,189,54.0,189.4],"attack_2":[148,201,176,179,60.8,178.6],"attack_3":[326,201,135,191,58.7,190.8],"cast_0":[463,201,122,193,55.8,193.0],"cast_1":[587,201,130,195,59.4,195.1],"cast_2":[719,201,132,204,70.6,203.8],"cast_3":[853,201,126,203,61.9,203.0],"hit_0":[981,201,128,189,77.4,188.6],"hit_1":[1111,201,166,182,111.6,182.2],"hit_2":[1279,201,132,181,61.2,180.7],"hit_3":[1413,201,126,194,56.9,193.7],"death_0":[1541,201,127,194,51.1,194.4],"death_1":[1670,201,140,168,46.4,168.5],"death_2":[1812,201,174,127,61.6,127.4],"death_3":[0,407,204,86,101.9,86.4],"fx_orb_0":[206,407,63,67,31.5,33.5],"fx_orb_1":[271,407,113,92,56.5,46.0],"fx_orb_2":[386,407,173,99,86.5,49.5],"fx_orb_3":[561,407,194,104,97.0,52.0],"fx_circle_0":[757,407,136,83,68.0,41.5],"fx_circle_1":[895,407,164,120,82.0,60.0],"fx_circle_2":[1061,407,187,154,93.5,77.0],"fx_circle_3":[1250,407,207,179,103.5,89.5],"fx_burst_0":[1459,407,80,81,40.0,40.5],"fx_burst_1":[1541,407,155,132,77.5,66.0],"fx_burst_2":[1698,407,208,176,104.0,88.0],"fx_burst_3":[0,588,169,116,84.5,58.0]},"a":{"idle_d":["idle_d_0","idle_d_1","idle_d_2","idle_d_3"],"idle_u":["walk_u_0"],"idle_r":["walk_r_0"],"walk_d":["walk_d_0","walk_d_1","walk_d_2","walk_d_3"],"walk_u":["walk_u_0","walk_u_1","walk_u_2","walk_u_3"],"walk_r":["walk_r_0","walk_r_1","walk_r_2","walk_r_3"],"attack":["attack_0","attack_1","attack_2","attack_3"],"cast":["cast_0","cast_1","cast_2","cast_3"],"hit":["hit_0","hit_1","hit_2","hit_3"],"death":["death_0","death_1","death_2","death_3"],"front":["idle_d_0"],"fx_orb":["fx_orb_0","fx_orb_1","fx_orb_2","fx_orb_3"],"fx_circle":["fx_circle_0","fx_circle_1","fx_circle_2","fx_circle_3"],"fx_burst":["fx_burst_0","fx_burst_1","fx_burst_2","fx_burst_3"]}} },
 };
-function hdLoad(k) {   // Bild erst laden, wenn die Figur gebraucht wird
+function hdLoad(k) {   // Bild und Haarmaske erst laden, wenn die Figur gebraucht wird
   const s = HD[k]; if (s.img) return; s.img = new Image(); s.img.onload = () => s.ok = true;
   s.img.src = (window.HD_INLINE && HD_INLINE[k]) || '/sprites/' + s.file + '.png';
+  s.mask = new Image(); s.mask.onload = () => s.mok = true;
+  s.mask.src = (window.HD_INLINE && HD_INLINE[k + '_haar']) || '/sprites/' + s.file + '_haar.png';
+}
+// Haare umfärben: Helligkeit des Originals bleibt (Schatten, Glanz), nur der Farbton wechselt. Ergebnis wird je Farbe zwischengespeichert.
+function hdHair(s, hc) {
+  const v = s.v || (s.v = {}); if (v[hc]) return v[hc];
+  if (!s.mok) return null;
+  const t = (S.HAIR.find(x => x[0] === hc) || [])[2]; if (!t) return s;
+  const W = s.img.naturalWidth, Hh = s.img.naturalHeight;
+  const c = document.createElement('canvas'); c.width = W; c.height = Hh; const q = c.getContext('2d'); q.drawImage(s.img, 0, 0);
+  const mc = document.createElement('canvas'); mc.width = W; mc.height = Hh; const mq = mc.getContext('2d'); mq.drawImage(s.mask, 0, 0, W, Hh);
+  const d = q.getImageData(0, 0, W, Hh), p = d.data, mk = mq.getImageData(0, 0, W, Hh).data;
+  let sy = 0, sa = 0;
+  for (let i = 0; i < p.length; i += 4) { const a = mk[i] / 255; if (a > 0.5) { sy += (0.299 * p[i] + 0.587 * p[i + 1] + 0.114 * p[i + 2]) * a; sa += a; } }
+  const ref = Math.max(1, sy / Math.max(1, sa));
+  for (let i = 0; i < p.length; i += 4) {
+    const a = mk[i] / 255; if (a < 0.02) continue;
+    const k = (0.299 * p[i] + 0.587 * p[i + 1] + 0.114 * p[i + 2]) / ref;
+    for (let j = 0; j < 3; j++) {
+      const n = k <= 1 ? t[j] * k : t[j] + (255 - t[j]) * Math.min(0.85, (k - 1) * 0.45);
+      p[i + j] = p[i + j] * (1 - a) + n * a;
+    }
+  }
+  q.putImageData(d, 0, 0);
+  return v[hc] = Object.assign(Object.create(s), { img: c });
 }
 const HD_H = 30;                                        // Standardhöhe in Spielpixeln
-function hdFor(pal) { const s = pal && pal.hd && HD[pal.hd]; if (!s) return null; hdLoad(pal.hd); return s.ok ? s : null; }
+function hdFor(pal) {
+  const s = pal && pal.hd && HD[pal.hd]; if (!s) return null; hdLoad(pal.hd); if (!s.ok) return null;
+  return !pal.hc || pal.hc === pal.hc0 ? s : hdHair(s, pal.hc);
+}
 function hdFrame(s, anim, i) { const l = s.m.a[anim] || s.m.a.idle_d; return s.m.f[l[((i % l.length) + l.length) % l.length]]; }
 // zeichnet ein Bild; fx,fy = Fusspunkt (bzw. Mitte bei Effekten), k = Zusatzskalierung
 function hdDraw(q, s, anim, i, fx, fy, k, flip, add) {
@@ -479,6 +510,7 @@ function palFor(o) {
   else if (o.cls === 'schurke') { pal.hd = o.sex === 'w' ? 'schurkin' : 'schurke'; pal.k += 'H'; }
   else if (o.cls === 'krieger') { pal.hd = o.sex === 'w' ? 'kriegerin' : 'krieger'; pal.k += 'H'; }
   else if (o.cls === 'priester') { pal.hd = o.sex === 'w' ? 'priesterin' : 'priester'; pal.k += 'H'; }
+  if (pal.hd) { pal.hc0 = S.hairOf(o.cls, o.sex); pal.hc = S.hairOf(o.cls, o.sex, o.hair); pal.k += pal.hc; }
   return pal;
 }
 const NPCPAL = {
@@ -566,10 +598,10 @@ function connectWS(hello) {
   setTimeout(() => { if (!opened && net === conn) { setTitle('Der Server antwortet nicht. Bitte später noch einmal versuchen.'); } }, 8000);
 }
 // Offline-Vorschau: dieselbe Spiellogik läuft im Browser
-function startOffline(name, cls, sex) {
+function startOffline(name, cls, sex, hair) {
   let acc = null;
   try { acc = JSON.parse(localStorage.getItem('neoAcc') || 'null'); } catch { }
-  if (!acc) { acc = S.newAcc(name || 'Held', false, cls, sex); const st = S.stats(acc); acc.hp = st.mhp; acc.mp = st.mmp; }
+  if (!acc) { acc = S.newAcc(name || 'Held', false, cls, sex, hair); const st = S.stats(acc); acc.hp = st.mhp; acc.mp = st.mmp; }
   const eng = new S.Engine({ accounts: () => [acc], onEvent: k => { if (k === 'dirty') { try { localStorage.setItem('neoAcc', JSON.stringify(acc)); } catch { } } } });
   net = { send: o => setTimeout(() => eng.handle('offline', o), 0) };
   eng.join('offline', acc, m => setTimeout(() => onMsg(JSON.parse(JSON.stringify(m))), 0));
@@ -614,16 +646,16 @@ async function keplrLogin() {
 let preview = null, heroData = null;
 function offlineStart() {
   let saved = null; try { saved = JSON.parse(localStorage.getItem('neoAcc') || 'null'); } catch { }
-  if (saved) { preview = { cls: saved.cls, sex: saved.sex }; return setTitle('Vorschau ohne Server. Willkommen zurück, ' + esc(saved.name) + '!', [['Weiterspielen', () => startOffline()], ['Neuer Held', () => { try { localStorage.removeItem('neoAcc'); } catch { } createForm('offline'); }]]); }
+  if (saved) { preview = { cls: saved.cls, sex: saved.sex, hair: saved.hair }; return setTitle('Vorschau ohne Server. Willkommen zurück, ' + esc(saved.name) + '!', [['Weiterspielen', () => startOffline()], ['Neuer Held', () => { try { localStorage.removeItem('neoAcc'); } catch { } createForm('offline'); }]]); }
   setTitle('Vorschau ohne Server: Du spielst allein, ohne Wallet und echtes ' + TOK() + '.', [['Held erschaffen', () => createForm('offline')]]);
 }
 function showHeroes(m) {
   dlgQ = []; $('dlg').classList.add('hidden'); closeModal();   // Hinweise aus der Welt schliessen
-  for (const h of m.list || []) hdFor(palFor({ cls: h.cls, sex: h.sex }));   // Figurenbilder vorladen
+  for (const h of m.list || []) hdFor(palFor({ cls: h.cls, sex: h.sex, hair: h.hair }));   // Figurenbilder vorladen
   heroData = m; mode = 'title'; B = null; closeAllUi(); closeModal();
   $('title').classList.remove('hidden'); ['hud', 'pad', 'acts', 'bui', 'loc'].forEach(i => $(i).classList.add('hidden'));
   if (m.created) return send({ t: 'play', id: m.created });
-  preview = m.list[0] ? { cls: m.list[0].cls, sex: m.list[0].sex } : null;
+  preview = m.list[0] ? { cls: m.list[0].cls, sex: m.list[0].sex, hair: m.list[0].hair } : null;
   const rows = m.list.map(h => `<div class="row" style="display:flex;justify-content:space-between;align-items:center;gap:4px;text-align:left">
     <span style="flex:1;min-width:0">${esc(h.name)}<br><span class="mini">${S.clsName(h.cls, h.sex)} · Lv ${h.lv} · ${esc(h.place)}</span></span>
     <button data-play="${h.id}" style="border:1px solid #f2f4ff80">Spielen</button><button data-del="${h.id}" data-name="${esc(h.name)}">✕</button></div>`).join('');
@@ -636,28 +668,32 @@ function showHeroes(m) {
     ['Löschen', () => { closeModal(); send({ t: 'delete', id: b.dataset.del }); }], ['Abbrechen', closeModal]]));
 }
 function createForm(kind, err) {
-  const st = { cls: (preview && preview.cls) || 'krieger', sex: (preview && preview.sex) || 'm' };
+  const st = { cls: (preview && preview.cls) || 'krieger', sex: (preview && preview.sex) || 'm', hair: null };
   const draw = () => {
-    preview = { cls: st.cls, sex: st.sex };
+    const hc = S.hairOf(st.cls, st.sex, st.hair);
+    preview = { cls: st.cls, sex: st.sex, hair: hc };
     const c = S.CLS[st.cls];
     $('tmsg').innerHTML = (err ? `<span style="color:var(--hp)">${esc(err)}</span><br>` : '') + `<b style="color:var(--gold);font-weight:normal">${S.clsName(st.cls, st.sex)}</b><br><span class="mini">${esc(c.d)}</span>`;
     const tb = $('tbtns');
     tb.innerHTML = (kind === 'guest' ? '' : `<input id="nameIn" maxlength="14" autocomplete="off" placeholder="Name (3 bis 14 Zeichen)" value="${esc(st.name || '')}">`) +
       '<div style="display:grid;grid-template-columns:1fr 1fr;gap:2px;margin-top:4px">' +
       Object.keys(S.CLS).map(k => `<button data-cls="${k}" class="${k === st.cls ? 'sel' : ''}" style="text-align:center">${S.clsName(k, st.sex)}</button>`).join('') +
-      `<button data-sex="m" class="${st.sex === 'm' ? 'sel' : ''}" style="text-align:center">♂ Held</button><button data-sex="w" class="${st.sex === 'w' ? 'sel' : ''}" style="text-align:center">♀ Heldin</button></div>`;
+      `<button data-sex="m" class="${st.sex === 'm' ? 'sel' : ''}" style="text-align:center">♂ Held</button><button data-sex="w" class="${st.sex === 'w' ? 'sel' : ''}" style="text-align:center">♀ Heldin</button></div>` +
+      `<div class="mini" style="margin-top:4px">Haarfarbe: <b style="color:var(--gold);font-weight:normal">${S.HAIR.find(x => x[0] === hc)[1]}</b></div>` +
+      '<div class="hairs">' + S.HAIR.map(([k, n, c]) => `<button data-hair="${k}" class="${k === hc ? 'sel' : ''}" title="${n}" aria-label="${n}" style="background:rgb(${c})"></button>`).join('') + '</div>';
     const keep = () => { const i = $('nameIn'); if (i) st.name = i.value; };
     tb.querySelectorAll('[data-cls]').forEach(b => b.onclick = () => { keep(); st.cls = b.dataset.cls; draw(); });
     tb.querySelectorAll('[data-sex]').forEach(b => b.onclick = () => { keep(); st.sex = b.dataset.sex; draw(); });
+    tb.querySelectorAll('[data-hair]').forEach(b => b.onclick = () => { keep(); st.hair = b.dataset.hair; draw(); });
     const go = document.createElement('button'); go.className = 'main'; go.textContent = kind === 'guest' ? 'Als Gast losziehen' : 'Erschaffen'; tb.appendChild(go);
     const back = document.createElement('button'); back.className = 'main'; back.textContent = 'Zurück'; tb.appendChild(back);
     back.onclick = () => { if (kind === 'wallet' && heroData) showHeroes({ ...heroData, err: null, info: null, created: null }); else boot(); };
     go.onclick = () => {
       keep(); const name = (st.name || '').trim();
-      if (kind === 'guest') { setTitle('Verbinde …'); return connectWS({ t: 'hello', guest: true, cls: st.cls, sex: st.sex }); }
+      if (kind === 'guest') { setTitle('Verbinde …'); return connectWS({ t: 'hello', guest: true, cls: st.cls, sex: st.sex, hair: hc }); }
       if (name.length < 3) return createForm(kind, 'Der Name braucht mindestens 3 Zeichen.');
-      if (kind === 'offline') { setTitle('Lade …'); return startOffline(name, st.cls, st.sex); }
-      setTitle('Erschaffe ' + esc(name) + ' …'); send({ t: 'create', name, cls: st.cls, sex: st.sex });
+      if (kind === 'offline') { setTitle('Lade …'); return startOffline(name, st.cls, st.sex, hc); }
+      setTitle('Erschaffe ' + esc(name) + ' …'); send({ t: 'create', name, cls: st.cls, sex: st.sex, hair: hc });
     };
   };
   draw();
@@ -835,7 +871,7 @@ function drawWorld(t) {
     const moving = Math.abs(o.x - o.rx) + Math.abs(o.y - o.ry) > 0.05;
     ents.push({ y: o.ry, f: () => drawChar(palFor(o), o.d, (moving && (o.mt = t), t - (o.mt || -1e9) < 220) ? 1 + Math.floor(t / 140) % 2 : 0, o.rx * TS + ox, o.ry * TS + oy, o) });
   }
-  ents.push({ y: ry, f: () => drawChar(palFor({ col: colorMe(), cls: me.cls, sex: me.sex }), pd, (tw || (lastStep && t - lastStep < 230 && (held || route.length))) ? 1 + Math.floor(t / 110) % 2 : 0, rx * TS + ox, ry * TS + oy, { name: me.name, id: myId, me: true }) });
+  ents.push({ y: ry, f: () => drawChar(palFor({ col: colorMe(), cls: me.cls, sex: me.sex, hair: me.hair }), pd, (tw || (lastStep && t - lastStep < 230 && (held || route.length))) ? 1 + Math.floor(t / 110) % 2 : 0, rx * TS + ox, ry * TS + oy, { name: me.name, id: myId, me: true }) });
   ents.sort((a, b) => a.y - b.y).forEach(e => e.f());
   if (mark && t - mark.t < 600) { const a = 1 - (t - mark.t) / 600; x.strokeStyle = mark.ok ? `rgba(255,216,107,${a})` : `rgba(255,107,107,${a})`; x.lineWidth = 1; x.strokeRect(mark.x * TS + ox + 1.5, mark.y * TS + oy + 1.5, TS - 3, TS - 3); }
   if (joy && joy.on) { x.fillStyle = 'rgba(255,255,255,.12)'; x.beginPath(); x.arc(joy.ox, joy.oy, 16, 0, 7); x.fill(); const dx = joy.x - joy.ox, dy = joy.y - joy.oy, m = Math.hypot(dx, dy) || 1, k = Math.min(1, 14 / m); x.fillStyle = 'rgba(255,255,255,.35)'; x.beginPath(); x.arc(joy.ox + dx * k, joy.oy + dy * k, 7, 0, 7); x.fill(); }
@@ -1152,7 +1188,7 @@ async function battleTurn(m) {
 }
 // ---- eigene Figur im Kampf (nur wenn ein HD-Sprite existiert) ----
 const HERO_DUR = { attack: 110, cast: 170, hit: 140, death: 260 };
-function myHd() { return me && hdFor(palFor({ cls: me.cls, sex: me.sex })); }
+function myHd() { return me && hdFor(palFor({ cls: me.cls, sex: me.sex, hair: me.hair })); }
 function heroAnim(k) { if (B && myHd() && !(B.ha && B.ha.k === 'death')) B.ha = { k, t0: performance.now() }; }
 function heroFx(k, from, to, delay, dur) { if (B && myHd()) (B.hfx = B.hfx || []).push({ k, from, to, t0: performance.now() + (delay || 0), dur }); }
 function heroAct(kind, targets) {
@@ -1287,7 +1323,7 @@ function drawTitle(t) {
   if (preview) {
     const fr = Math.floor(t / 400) % 2 ? 1 : 2;
     x.fillStyle = '#0006'; x.beginPath(); x.ellipse(cx, cy + 66, 16, 4, 0, 0, 7); x.fill();
-    const pp = palFor({ col: 200, cls: preview.cls, sex: preview.sex }), hs = hdFor(pp);
+    const pp = palFor({ col: 200, cls: preview.cls, sex: preview.sex, hair: preview.hair }), hs = hdFor(pp);
     if (hs) hdDraw(x, hs, 'idle_d', Math.floor(t / 450), cx, cy + 64, 2.3);
     else if (!pp.hd) x.drawImage(charSprite(pp, 'd', fr), cx - 18, cy, 36, 51);
   } else { x.fillStyle = '#100c26'; x.fillRect(cx - 6, cy + 40, 12, 70); x.beginPath(); x.moveTo(cx - 10, cy + 42); x.lineTo(cx, cy + 22); x.lineTo(cx + 10, cy + 42); x.fill(); x.fillStyle = '#ffd86b'; x.fillRect(cx - 2, cy + 55, 4, 5); }
