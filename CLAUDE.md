@@ -25,7 +25,7 @@
 - Vorlagen vom Besitzer: Sheets 4x4 auf Grün (#00FF00) – Laufen (unten, oben, rechts, Stehen) und Kampf (Angriff, Zaubern, Treffer+Erholen, Tod), Effekte auf Schwarz (werden additiv gezeichnet). Freistellen per Farbabstand zum Grün, Standlinie je Reihe gemeinsam.
 - Kampf: eigene Figur unten links nur für Klassen mit Atlas (`drawHero`, `heroAct`), rein visuell.
 - Canvas zeichnet in Bildschirmauflösung (`SC` dynamisch in `fit()`).
-- Stadt: Häuser sind Bilder (gasthaus, haendler, schmiede, wohnhaus, haeuschen). Grundfläche = zusammenhängende `H`-Felder in `TOWN` (shared.js), Tür = Ziffer in der untersten Reihe; Bild wird an der Tür ausgerichtet (`BLD_IMG`, Türmitte als Anteil der Breite). Grundfläche so hoch wählen, dass das Bild nicht über begehbare Felder ragt.
+- Stadt: Häuser sind Bilder (gasthaus, haendler, schmiede, wohnhaus, haeuschen), Lage fest in `BLD_TOWN` (Breite, Tür). Sperrfelder `H` in `TOWN` folgen der Bildform (Deckung je Feld > 42 %), erzeugt mit einem Python-Skript; bei neuen Häusern Tabelle und Karte gemeinsam ändern. Tür = Ziffer in der untersten Reihe.
 - Statische Dateien mit ETag (304), Cache-Control no-cache.
 - Startdorf-Boden in HD (`dorf.png`, Metadaten `DORF.m` inline): Gras (4 Varianten, zufällig gespiegelt), Wege aus Viertelstücken (Erde, Rand, Innenecke, Aussenecke `pi` – synthetisch), Platz mit Randsteinen aus `pb`. Stadtkarte wird mit Faktor `K` (bis 6) zwischengespeichert, andere Karten mit 1.
 - Objekte nach Tiefe sortiert (`dorfProps`): Bäume auf jedem `T` (Zufallsmix), Zäune auf `F` (Anfangs-/Folgestück), Brunnen über zusammenhängenden `~`-Feldern (4x3).

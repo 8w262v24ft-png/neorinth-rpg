@@ -1185,22 +1185,15 @@ function drawHero(now) {
 // ---- Gebäude als Bilder (Stadt). Grundfläche = zusammenhängende H-Felder der Karte ----
 const BLD_IMG = { '2': ['gasthaus', 0.566], '3': ['haendler', 0.557], '4': ['schmiede', 0.527], '5': ['wohnhaus', 0.498], '': ['haeuschen', 0.5] };   // Bild, Türmitte (Anteil der Breite)
 const BLD_SIZE = {"gasthaus": [560, 467], "schmiede": [560, 498], "haendler": [560, 496], "wohnhaus": [560, 510], "haeuschen": [560, 540]};
+// Häuser der Stadt: Bild, Breite in Feldern, Tür (unterste Reihe). Die Sperrfelder (H) in TOWN folgen der Bildform.
+const BLD_TOWN = [['gasthaus', 8, 5, 7, '2'], ['haendler', 7, 14, 6, '3'], ['schmiede', 7, 25, 7, '4'], ['wohnhaus', 6, 3, 20, '5'], ['haeuschen', 5, 25, 20, '']];
 const bldCache = {};
 function buildings(m) {
   if (m !== 'town') return [];
-  if (bldCache[m]) return bldCache[m];
-  const M = S.MAPS[m], seen = {}, out = [], isB = c => c === 'H' || '2345'.includes(c);
-  M.rows.forEach((row, Y) => { for (let X = 0; X < row.length; X++) {
-    if (!isB(row[X]) || seen[X + ',' + Y]) continue;
-    let x0 = X, x1 = X, y0 = Y, y1 = Y, door = '', dx = 0; const st = [[X, Y]]; seen[X + ',' + Y] = 1;
-    while (st.length) { const [a, b] = st.pop(); x0 = Math.min(x0, a); x1 = Math.max(x1, a); y0 = Math.min(y0, b); y1 = Math.max(y1, b);
-      const c = M.rows[b][a]; if (c !== 'H') { door = c; dx = a; }
-      for (const [u, v] of [[a + 1, b], [a - 1, b], [a, b + 1], [a, b - 1]]) if (M.rows[v] && isB(M.rows[v][u] || '') && !seen[u + ',' + v]) { seen[u + ',' + v] = 1; st.push([u, v]); } }
-    const [img, frac] = BLD_IMG[door] || BLD_IMG[''], sz = BLD_SIZE[img], w = (x1 - x0 + 1) * TS, h = w * sz[1] / sz[0];
-    const cx = door ? (dx + 0.5) * TS : (x0 + x1 + 1) / 2 * TS;   // Tür des Bildes auf die Türkachel ausrichten
-    out.push({ img, x: cx - frac * w, y: (y1 + 1) * TS - h + 1, w, h, row: y1 });
-  } });
-  return bldCache[m] = out;
+  return bldCache[m] || (bldCache[m] = BLD_TOWN.map(([img, wt, dx, dy, d]) => {
+    const frac = (BLD_IMG[d] || BLD_IMG[''])[1], sz = BLD_SIZE[img], w = wt * TS, h = w * sz[1] / sz[0];
+    return { img, x: (dx + 0.5) * TS - frac * w, y: (dy + 1) * TS - h + 1, w, h, row: dy };
+  }));
 }
 const BLDI = {};
 function bldImg(n) {
