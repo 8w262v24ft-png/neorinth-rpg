@@ -391,7 +391,7 @@ function dorfProps(m) {
       else { const t = DORF.m.fence2, w = 18; out.push({ k: 'fence2', x: X * TS + 17 - w, y: Y * TS + 14 - w * t[3] / t[2], w, h: w * t[3] / t[2], row: Y + 0.3 }); } }
     if (c === '~') { fx0 = Math.min(fx0, X); fx1 = Math.max(fx1, X); fy1 = Math.max(fy1, Y); }
   } });
-  if (fx1 >= 0) add('brunnen', (fx0 + fx1 + 1) / 2 * TS, (fy1 + 1) * TS + 4, (fx1 - fx0 + 1) * TS * 1.18, fy1 + 0.5);
+  if (fx1 >= 0) add('brunnen', (fx0 + fx1 + 1) / 2 * TS, (fy1 + 1) * TS + 3, (fx1 - fx0 + 1) * TS, fy1 + 0.5);   // genau so breit wie die gesperrten Felder
   return propCache[m] = out;
 }
 function drawProp(p, ox, oy) {
