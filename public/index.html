@@ -1323,9 +1323,16 @@ function drawTitle(t) {
   const cx = wide ? Math.round(W * 0.27) : Math.round(W / 2), cy = wide ? Math.round(H * 0.42) : Math.round(H * 0.34);
   if (preview) {
     const fr = Math.floor(t / 400) % 2 ? 1 : 2;
-    x.fillStyle = '#0006'; x.beginPath(); x.ellipse(cx, cy + 66, 16, 4, 0, 0, 7); x.fill();
+    // Platz zwischen Logo und Fenster messen (Schriftgrösse ist je Gerät verschieden)
+    let foot = cy + 64, k = 2.3;
+    if (!wide) try {
+      const g = G.getBoundingClientRect(), sc = H / g.height, win = $('title').querySelector('.win'), lg = $('logo');
+      const top = win ? (win.getBoundingClientRect().top - g.top) * sc : H, lb = lg ? (lg.getBoundingClientRect().bottom - g.top) * sc : 0;
+      foot = Math.min(foot, top - 6); k = Math.max(1.2, Math.min(2.3, (foot - lb - 6) / 30));
+    } catch { }
+    x.fillStyle = '#0006'; x.beginPath(); x.ellipse(cx, foot + 2, 16 * k / 2.3, 4, 0, 0, 7); x.fill();
     const pp = palFor({ col: 200, cls: preview.cls, sex: preview.sex, hair: preview.hair }), hs = hdFor(pp);
-    if (hs) hdDraw(x, hs, 'idle_d', Math.floor(t / 450), cx, cy + 64, 2.3);
+    if (hs) hdDraw(x, hs, 'idle_d', Math.floor(t / 450), cx, foot, k);
     else if (!pp.hd) x.drawImage(charSprite(pp, 'd', fr), cx - 18, cy, 36, 51);
   } else { x.fillStyle = '#100c26'; x.fillRect(cx - 6, cy + 40, 12, 70); x.beginPath(); x.moveTo(cx - 10, cy + 42); x.lineTo(cx, cy + 22); x.lineTo(cx + 10, cy + 42); x.fill(); x.fillStyle = '#ffd86b'; x.fillRect(cx - 2, cy + 55, 4, 5); }
 }
