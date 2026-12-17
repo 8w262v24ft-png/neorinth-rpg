@@ -331,12 +331,84 @@ function paintTile(q, m, X, Y, f) {
   }
 }
 const mapCache = {};
+// ---- Startdorf in HD: Bodenkacheln, Wege, Platz + Objekte (Bäume, Zäune, Brunnen) ----
+const DORF = { m: {"g0":[3,3,96,96],"g1":[107,3,96,96],"g2":[211,3,96,96],"g3":[315,3,96,96],"dirt":[419,3,96,96],"pv":[523,3,96,96],"ph":[627,3,96,96],"px":[731,3,96,96],"pl":[835,3,96,96],"pb":[939,3,96,96],"pq":[1043,3,96,96],"pc":[1147,3,96,96],"pi":[1251,3,96,96],"tree0":[1352,0,190,191],"tree1":[0,193,160,243],"tree2":[162,193,190,195],"tree3":[354,193,190,208],"tree4":[546,193,190,199],"tree5":[738,193,190,209],"fence0":[930,193,220,113],"fence1":[1152,193,100,176],"fence2":[1254,193,110,127],"fence3":[1366,193,110,126],"fence4":[0,438,190,148],"fence5":[192,438,180,134],"fence6":[374,438,200,128],"fence7":[576,438,75,134],"brunnen":[653,438,460,511]} };
+DORF.img = new Image(); DORF.img.onload = () => { DORF.ok = true; for (const k in mapCache) delete mapCache[k]; };
+DORF.img.src = (window.HD_INLINE && HD_INLINE.dorf) || '/sprites/dorf.png';
+const dorfHD = m => m === 'town' && DORF.ok;
+// Teilstück einer Atlas-Kachel zeichnen: Quelle in Kachel-Anteilen (0..1), Ziel in Spielpixeln
+function dq(q, k, u0, v0, u1, v1, x, y, w, h) {
+  const t = DORF.m[k]; q.drawImage(DORF.img, t[0] + u0 * t[2], t[1] + v0 * t[3], (u1 - u0) * t[2], (v1 - v0) * t[3], x, y, w, h);
+}
+function paintTown(q, X, Y) {
+  const tl = (x, y) => S.tile('town', x, y), ch = tl(X, Y);
+  const isPlaza = c => c === '_' || c === '~' || c === 'Q';
+  const isPath = c => c === ',' || c === '1' || (c !== undefined && '2345T'.includes(c)) || isPlaza(c);
+  q.imageSmoothingEnabled = true; q.imageSmoothingQuality = 'high';
+  if (isPlaza(ch)) {                                   // Pflaster mit Randsteinen an den Aussenkanten
+    for (const sx of [0, 1]) for (const sy of [0, 1]) {
+      const h = isPlaza(tl(X + (sx ? 1 : -1), Y)), v = isPlaza(tl(X, Y + (sy ? 1 : -1)));
+      const u0 = sx * .5, v0 = sy * .5;
+      if (h && v) dq(q, 'pl', u0, v0, u0 + .5, v0 + .5, sx * 8, sy * 8, 8, 8);
+      else if (!h && !v) dq(q, 'pb', u0, v0, u0 + .5, v0 + .5, sx * 8, sy * 8, 8, 8);
+      else if (!h) dq(q, 'pb', u0, .25, u0 + .5, .75, sx * 8, sy * 8, 8, 8);
+      else dq(q, 'pb', .25, v0, .75, v0 + .5, sx * 8, sy * 8, 8, 8);
+    }
+    return;
+  }
+  if (ch === ',' || ch === '1') {                      // Weg aus Viertelstücken: Erde, Rand, Innenecke, Aussenecke
+    for (const sx of [0, 1]) for (const sy of [0, 1]) {
+      const dx = sx ? 1 : -1, dy = sy ? 1 : -1;
+      const h = isPath(tl(X + dx, Y)), v = isPath(tl(X, Y + dy)), dg = isPath(tl(X + dx, Y + dy));
+      const k = h && v ? (dg ? 'dirt' : 'px') : !h && v ? 'pv' : h && !v ? 'ph' : 'pi';
+      dq(q, k, sx * .5, sy * .5, sx * .5 + .5, sy * .5 + .5, sx * 8, sy * 8, 8, 8);
+    }
+    return;
+  }
+  const r = hash(X, Y, 5), k = ch === 'f' ? 'g' + (1 + (hash(X, Y, 6) * 3 | 0)) : r < .74 ? 'g0' : 'g' + (1 + (hash(X, Y, 7) * 3 | 0));
+  if (hash(X, Y, 8) < .5) { q.save(); q.translate(16, 0); q.scale(-1, 1); dq(q, k, 0, 0, 1, 1, 0, 0, 16, 16); q.restore(); }   // gespiegelt gegen sichtbare Wiederholung
+  else dq(q, k, 0, 0, 1, 1, 0, 0, 16, 16);
+}
+// Objekte, die nach Tiefe sortiert über dem Boden stehen
+const propCache = {};
+function dorfProps(m) {
+  if (!dorfHD(m)) return [];
+  if (propCache[m]) return propCache[m];
+  const M = S.MAPS[m], out = [], tl = (x, y) => S.tile(m, x, y);
+  const add = (k, cx, by, w, row, flip) => { const t = DORF.m[k], h = w * t[3] / t[2]; out.push({ k, x: cx - w / 2, y: by - h, w, h, row, flip }); };
+  const TREES = ['tree0', 'tree0', 'tree0', 'tree1', 'tree1', 'tree1', 'tree0', 'tree1', 'tree2', 'tree5', 'tree4', 'tree3'];
+  let fx0 = 99, fx1 = -1, fy1 = -1;
+  M.rows.forEach((row, Y) => { for (let X = 0; X < row.length; X++) {
+    const c = row[X];
+    if (c === 'T') { const k = TREES[hash(X, Y, 11) * TREES.length | 0], w = (k === 'tree1' ? 22 : 26) * (0.92 + hash(X, Y, 12) * 0.16);
+      add(k, X * TS + 8 + (hash(X, Y, 13) - .5) * 4, Y * TS + 15, w, Y + 0.4, hash(X, Y, 14) < .5); }
+    if (c === 'F') { const l = tl(X - 1, Y) === 'F', r = tl(X + 1, Y) === 'F';
+      if (!l && !r) add('fence7', X * TS + 8, Y * TS + 14, 8, Y + 0.3);
+      else if (!l) { const t = DORF.m.fence3, w = 18; out.push({ k: 'fence3', x: X * TS - 1, y: Y * TS + 14 - w * t[3] / t[2], w, h: w * t[3] / t[2], row: Y + 0.3 }); }
+      else { const t = DORF.m.fence2, w = 18; out.push({ k: 'fence2', x: X * TS + 17 - w, y: Y * TS + 14 - w * t[3] / t[2], w, h: w * t[3] / t[2], row: Y + 0.3 }); } }
+    if (c === '~') { fx0 = Math.min(fx0, X); fx1 = Math.max(fx1, X); fy1 = Math.max(fy1, Y); }
+  } });
+  if (fx1 >= 0) add('brunnen', (fx0 + fx1 + 1) / 2 * TS, (fy1 + 1) * TS + 4, (fx1 - fx0 + 1) * TS * 1.18, fy1 + 0.5);
+  return propCache[m] = out;
+}
+function drawProp(p, ox, oy) {
+  const t = DORF.m[p.k];
+  x.save(); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
+  if (p.flip) { x.translate(Math.round(p.x + ox) + p.w, 0); x.scale(-1, 1); x.drawImage(DORF.img, t[0], t[1], t[2], t[3], 0, p.y + oy, p.w, p.h); }
+  else x.drawImage(DORF.img, t[0], t[1], t[2], t[3], p.x + ox, p.y + oy, p.w, p.h);
+  x.restore();
+}
 function mapLayer(m, f) {
-  const key = m + '|' + (f.lever ? 1 : 0) + (f.plate ? 1 : 0) + (f.door ? 1 : 0) + (f.boss ? 1 : 0) + '|' + Object.keys(f.chests || {}).length;
+  const K = dorfHD(m) ? Math.min(6, SC) : 1;            // HD-Kacheln: feiner auflösen
+  const key = m + '|' + (f.lever ? 1 : 0) + (f.plate ? 1 : 0) + (f.door ? 1 : 0) + (f.boss ? 1 : 0) + '|' + Object.keys(f.chests || {}).length + '|' + K + (m === 'town' && !DORF.ok ? 'w' : '');
   if (mapCache[m] && mapCache[m].key === key) return mapCache[m].c;
   const M = S.MAPS[m], w = M.rows[0].length, h = M.rows.length;
-  const c = mk(w * TS, h * TS, q => { for (let Y = 0; Y < h; Y++) for (let X = 0; X < w; X++) { q.save(); q.translate(X * TS, Y * TS); q.beginPath(); q.rect(0, 0, TS, TS); q.clip(); paintTile(q, m, X, Y, f); q.restore(); } });
-  mapCache[m] = { key, c }; return c;
+  const c = mk(w * TS * K, h * TS * K, q => {
+    if (m === 'town' && !DORF.ok) { q.fillStyle = '#5aa84a'; q.fillRect(0, 0, w * TS, h * TS); return; }   // Bilder laden noch
+    q.scale(K, K);
+    for (let Y = 0; Y < h; Y++) for (let X = 0; X < w; X++) { q.save(); q.translate(X * TS, Y * TS); q.beginPath(); q.rect(0, 0, TS, TS); q.clip(); if (dorfHD(m)) paintTown(q, X, Y); else paintTile(q, m, X, Y, f); q.restore(); }
+  });
+  c.K = K; mapCache[m] = { key, c }; return c;
 }
 
 // ---- Figuren (Spielerin, Händler, Gegner) ----
@@ -733,7 +805,10 @@ function drawWorld(t) {
   const cx = mw <= W ? 0 : Math.round(Math.max(0, Math.min(mw - W, rx * TS + 8 - W / 2))), cy = mh <= H ? 0 : Math.round(Math.max(0, Math.min(mh - H, ry * TS + 8 - H * 0.47)));
   const dx0 = mw < W ? Math.round((W - mw) / 2) : 0, dy0 = mh < H ? Math.round((H - mh) / 2) : 0;
   x.fillStyle = '#000'; x.fillRect(0, 0, W, H);
-  x.drawImage(mapLayer(mapId, me.flags), cx, cy, Math.min(W, mw), Math.min(H, mh), dx0, dy0, Math.min(W, mw), Math.min(H, mh));
+  const ML = mapLayer(mapId, me.flags), MK = ML.K || 1;
+  if (MK > 1) { x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; }
+  x.drawImage(ML, cx * MK, cy * MK, Math.min(W, mw) * MK, Math.min(H, mh) * MK, dx0, dy0, Math.min(W, mw), Math.min(H, mh));
+  x.imageSmoothingEnabled = false;
   const ox = dx0 - cx, oy = dy0 - cy; cam.ox = ox; cam.oy = oy;
   // Wasser glitzert
   const x0 = Math.floor(cx / TS), y0 = Math.floor(cy / TS);
@@ -741,6 +816,7 @@ function drawWorld(t) {
   const ents = [];
   // Händler & Bewohner
   M.rows.forEach((row, Y) => { for (let X = 0; X < row.length; X++) { const ch = row[X]; if (NPCPAL[ch]) ents.push({ y: Y, f: () => drawChar(NPCPAL[ch], 'd', 0, X * TS + ox, Y * TS + oy, null) }); } });
+  for (const p of dorfProps(mapId)) ents.push({ y: p.row, f: () => drawProp(p, ox, oy) });
   for (const b of buildings(mapId)) ents.push({ y: b.row + 0.6, f: () => { const im = bldImg(b.img); if (im) { x.save(); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.drawImage(im, b.x + ox, b.y + oy, b.w, b.h); x.restore(); } } });
   if (mapId === 'dun' && blk) ents.push({ y: blk[1], f: () => { const bx = blk[0] * TS + ox, by = blk[1] * TS + oy; x.fillStyle = '#5a5468'; x.fillRect(bx + 1, by + 1, 14, 15); x.fillStyle = '#7a7488'; x.fillRect(bx + 1, by + 1, 14, 4); x.fillStyle = '#3a3448'; x.fillRect(bx + 1, by + 13, 14, 3); x.fillStyle = '#9a94a8'; x.fillRect(bx + 3, by + 7, 4, 2); } });
   if (mapId === 'dun' && !me.flags.boss) ents.push({ y: 2, f: () => drawMon(x, 'boss', 23 * TS + ox + 8, 2 * TS + oy + 4, t / 1000, 0.55) });
