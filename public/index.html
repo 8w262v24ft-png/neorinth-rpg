@@ -1321,6 +1321,7 @@ function drawTitle(t) {
   for (const [a, b] of [[30, 200], [55, 215], [90, 180], [125, 210], [150, 195], [180, 220]]) x.lineTo(a * kx, my(b));
   x.lineTo(W, H); x.lineTo(0, H); x.fill();
   const cx = wide ? Math.round(W * 0.27) : Math.round(W / 2), cy = wide ? Math.round(H * 0.42) : Math.round(H * 0.34);
+  if ((wide || !preview) && $('logo') && $('logo').style.top) $('logo').style.top = '';
   if (preview) {
     const fr = Math.floor(t / 400) % 2 ? 1 : 2;
     // Platz zwischen Logo und Fenster messen (Schriftgrösse ist je Gerät verschieden)
@@ -1328,7 +1329,12 @@ function drawTitle(t) {
     if (!wide) try {
       const g = G.getBoundingClientRect(), sc = H / g.height, win = $('title').querySelector('.win'), lg = $('logo');
       const top = win ? (win.getBoundingClientRect().top - g.top) * sc : H, lb = lg ? (lg.getBoundingClientRect().bottom - g.top) * sc : 0;
-      foot = Math.min(foot, top - 6); k = Math.max(1.2, Math.min(2.3, (foot - lb - 6) / 30));
+      foot = Math.min(foot, top - 6);
+      // zu wenig Platz (z. B. fast quadratisches PC-Fenster): Logo nach oben schieben, damit die Figur sichtbar bleibt
+      const need = 30 * 1.7 + 6, lt = lg ? (lg.getBoundingClientRect().top - g.top) * sc : 0, lh = lb - lt;
+      const want = Math.max(4, Math.min(H * 0.22, foot - need - lh));
+      if (lg && Math.abs(want - lt) > 0.5) { lg.style.top = (want / H * 100) + '%'; }
+      k = Math.max(1.2, Math.min(2.3, (foot - (want + lh) - 6) / 30));
     } catch { }
     x.fillStyle = '#0006'; x.beginPath(); x.ellipse(cx, foot + 2, 16 * k / 2.3, 4, 0, 0, 7); x.fill();
     const pp = palFor({ col: 200, cls: preview.cls, sex: preview.sex, hair: preview.hair }), hs = hdFor(pp);
