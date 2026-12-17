@@ -309,7 +309,10 @@ const server = http.createServer(async (req, res) => {
     let f = url.pathname === '/' ? '/index.html' : url.pathname;
     const fp = path.join(PUB, path.normalize(decodeURIComponent(f)));
     if (!fp.startsWith(PUB + path.sep) || !fs.existsSync(fp) || !fs.statSync(fp).isFile()) { res.writeHead(404); return res.end('Nicht gefunden'); }
-    res.writeHead(200, { 'content-type': TYPES[path.extname(fp)] || 'application/octet-stream', 'cache-control': 'no-cache' });
+    const st = fs.statSync(fp), etag = '"' + st.size.toString(36) + '-' + Math.floor(st.mtimeMs).toString(36) + '"';
+    const head = { 'content-type': TYPES[path.extname(fp)] || 'application/octet-stream', 'cache-control': 'no-cache', etag };
+    if (req.headers['if-none-match'] === etag) { res.writeHead(304, head); return res.end(); }   // unverändert: Browser nimmt seine Kopie
+    res.writeHead(200, head);
     fs.createReadStream(fp).pipe(res);
   } catch (e) { json(res, 400, { error: 'Fehlerhafte Anfrage.' }); }
 });

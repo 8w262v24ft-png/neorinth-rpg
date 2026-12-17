@@ -418,7 +418,7 @@ function drawMon(q, k, cx, cy, t, s, col) {
   else if (k === 'skel') { R(q, -1, -2, 2, 14, '#e8e4d8'); for (let i = 0; i < 4; i++) R(q, -6, i * 3, 12, 1, '#e8e4d8'); R(q, -9, 0, 2, 10, '#e8e4d8'); R(q, 7, 0, 2, 10, '#e8e4d8'); R(q, -5, 12, 2, 7, '#e8e4d8'); R(q, 3, 12, 2, 7, '#e8e4d8'); C(0, -9, 7, '#f4f0e4'); C(-3, -9, 2, '#1a1228'); C(3, -9, 2, '#1a1228'); R(q, -3, -4, 6, 2, '#1a1228'); R(q, 9, -8, 1.5, 16, '#a8a8b8'); R(q, 7, 2, 6, 1.5, '#8a5e36'); }
   else if (k === 'golem') { E(0, 2, 14, 13, '#6a6458'); E(-2, 0, 12, 11, '#8a8272'); E(-5, -8, 7, 4, '#5fa04a'); E(6, -6, 4, 3, '#5fa04a'); R(q, -18, -2, 6, 12, '#7a7262'); R(q, 12, -2, 6, 12, '#7a7262'); C(-4, -1, 2, '#6bff8a'); C(4, -1, 2, '#6bff8a'); }
   else if (k === 'boss') { E(0, 4, 24, 20, '#4a4458'); E(-2, 1, 22, 18, '#6a6278'); for (const [a, b, r] of [[-12, -12, 7], [8, -14, 6], [16, -4, 5], [-18, 0, 4]]) E(a, b, r, r * .6, '#4f9a3f'); R(q, -30, -4, 9, 20, '#5a5468'); R(q, 21, -4, 9, 20, '#5a5468'); R(q, -32, 14, 12, 4, '#4a4458'); R(q, 20, 14, 12, 4, '#4a4458'); const g = .6 + Math.sin(t * 4) * .4; C(0, 6, 5, `rgba(255,90,60,${g})`); C(0, 6, 2.5, '#ffd86b'); C(-7, -4, 2.5, '#ff4a3a'); C(7, -4, 2.5, '#ff4a3a'); }
-  else if (k === 'hero') { q.scale(1 / s * 3, 1 / s * 3); const hp = palFor(col || 200), hs = hdFor(hp); if (hs) hdDraw(q, hs, 'idle_d', Math.floor(t * 1000 / 450), 0, 7, 1); else q.drawImage(charSprite(hp, 'd', 0), -6, -10); }
+  else if (k === 'hero') { q.scale(1 / s * 3, 1 / s * 3); const hp = palFor(col || 200), hs = hdFor(hp); if (hs) hdDraw(q, hs, 'idle_d', Math.floor(t * 1000 / 450), 0, 7, 1); else if (!hp.hd) q.drawImage(charSprite(hp, 'd', 0), -6, -10); }
   q.restore();
 }
 
@@ -538,6 +538,7 @@ function offlineStart() {
 }
 function showHeroes(m) {
   dlgQ = []; $('dlg').classList.add('hidden'); closeModal();   // Hinweise aus der Welt schliessen
+  for (const h of m.list || []) hdFor(palFor({ cls: h.cls, sex: h.sex }));   // Figurenbilder vorladen
   heroData = m; mode = 'title'; B = null; closeAllUi(); closeModal();
   $('title').classList.remove('hidden'); ['hud', 'pad', 'acts', 'bui', 'loc'].forEach(i => $(i).classList.add('hidden'));
   if (m.created) return send({ t: 'play', id: m.created });
@@ -763,7 +764,7 @@ function drawChar(pal, d, fr, X, Y, o) {
     else hdDraw(x, hs, 'idle_' + dir, Math.floor(now / 450), X + 8, Y + 15.5, 1, d === 'l');
   } else {
     x.fillStyle = '#0004'; x.beginPath(); x.ellipse(X + 8, Y + 15, 5, 2, 0, 0, 7); x.fill();
-    x.drawImage(charSprite(pal, d, fr), Math.round(X + 2), Math.round(Y - 2 - (fr ? 1 : 0)));
+    if (!pal.hd) x.drawImage(charSprite(pal, d, fr), Math.round(X + 2), Math.round(Y - 2 - (fr ? 1 : 0)));   // HD-Figur lädt noch: nichts Altes zeigen
   }
   const ly = hs ? (hs.H || HD_H) - 16 : 0;   // Name über dem Kopf bzw. Hut
   if (o && o.name) {
@@ -1183,7 +1184,7 @@ function drawTitle(t) {
     x.fillStyle = '#0006'; x.beginPath(); x.ellipse(cx, cy + 66, 16, 4, 0, 0, 7); x.fill();
     const pp = palFor({ col: 200, cls: preview.cls, sex: preview.sex }), hs = hdFor(pp);
     if (hs) hdDraw(x, hs, 'idle_d', Math.floor(t / 450), cx, cy + 64, 2.3);
-    else x.drawImage(charSprite(pp, 'd', fr), cx - 18, cy, 36, 51);
+    else if (!pp.hd) x.drawImage(charSprite(pp, 'd', fr), cx - 18, cy, 36, 51);
   } else { x.fillStyle = '#100c26'; x.fillRect(cx - 6, cy + 40, 12, 70); x.beginPath(); x.moveTo(cx - 10, cy + 42); x.lineTo(cx, cy + 22); x.lineTo(cx + 10, cy + 42); x.fill(); x.fillStyle = '#ffd86b'; x.fillRect(cx - 2, cy + 55, 4, 5); }
 }
 function loop(t) {
