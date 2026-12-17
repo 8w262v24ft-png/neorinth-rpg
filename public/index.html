@@ -92,7 +92,7 @@ input{font:inherit;color:var(--ink);background:#0007;border:calc(var(--u)*.5) so
 #g.wide #modal{left:50%;right:auto;width:calc(var(--u)*240);transform:translateX(-50%)}
 #g.wide #hud{left:50%;right:auto;width:calc(var(--u)*300);transform:translateX(-50%)}
 #g.wide #toast{bottom:calc(var(--u)*24)}
-#g.wide #title{align-items:flex-end;justify-content:center;padding:calc(var(--u)*10) calc(var(--u)*18)}
+#g.wide #title{align-items:flex-end;justify-content:flex-end;padding:calc(var(--u)*10) calc(var(--u)*18)}
 #g.wide #title .win{width:calc(var(--u)*230)}
 #g.wide #logo{top:12%;left:0;right:50%}
 .key{display:inline-block;min-width:1.2em;color:var(--dim);font-size:.85em}
@@ -125,7 +125,6 @@ input{font:inherit;color:var(--ink);background:#0007;border:calc(var(--u)*.5) so
   </div>
   <div id="modal" class="win hidden" role="alertdialog"></div>
   <div id="title">
-    <div id="logo"><div class="t1">CHRONIKEN VON</div><div class="t2">NEORINTH</div></div>
     <div class="win" id="tbox">
       <div id="tmsg">Lade …</div>
       <div id="tbtns"></div>
@@ -1313,34 +1312,46 @@ function drawBattle(t) {
 }
 
 // ===================== Hauptschleife =====================
+// Startbildschirm: Hintergrund je Format (Handy hoch, PC breit), Logo separat darüber
+const START = {
+  handy: { src: 'sprites/start_handy.jpg', w: 965, h: 1630, lx: 487, ly: 230, lw: 885 },   // lx/ly/lw: Mitte und Breite des Logo-Platzes im Bild
+  pc: { src: 'sprites/start_pc.jpg', w: 1672, h: 941, lx: 832, ly: 138, lw: 675 },
+  logo: { src: 'sprites/logo.webp', w: 1200, h: 400 }
+};
+for (const k in START) { const o = START[k]; o.img = new Image(); o.img.onload = () => { o.ok = true; }; o.img.src = o.src; }
 function drawTitle(t) {
-  const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#0b1240'); g.addColorStop(.6, '#2a3cae'); g.addColorStop(1, '#5a2a6a'); x.fillStyle = g; x.fillRect(0, 0, W, H);
-  for (let i = 0; i < 40; i++) { const a = (hash(i, 1) * W + t / 80 * (0.2 + hash(i, 2))) % W; x.fillStyle = hash(i, 3) < .3 ? '#ffd86b' : '#ffffffb0'; x.fillRect(a, hash(i, 4) * H * .6, 1, 1); }
-  const kx = W / 180, base = H - 90, my = y => base + (y - 230);
-  x.fillStyle = '#1a1438'; x.beginPath(); x.moveTo(0, my(230));
-  for (const [a, b] of [[30, 200], [55, 215], [90, 180], [125, 210], [150, 195], [180, 220]]) x.lineTo(a * kx, my(b));
-  x.lineTo(W, H); x.lineTo(0, H); x.fill();
-  const cx = wide ? Math.round(W * 0.27) : Math.round(W / 2), cy = wide ? Math.round(H * 0.42) : Math.round(H * 0.34);
-  if ((wide || !preview) && $('logo') && $('logo').style.top) $('logo').style.top = '';
+  const bg = wide ? START.pc : START.handy, L = START.logo;
+  let lx = W / 2, ly = H * 0.16, lw = W * 0.94, s = 1, ox = 0, oy = 0;
+  x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
+  if (bg.ok) {
+    s = Math.max(W / bg.w, H / bg.h); ox = (W - bg.w * s) / 2; oy = Math.min(0, (H - bg.h * s) * 0.15);   // oben verankert, damit der Logo-Platz sichtbar bleibt
+    x.drawImage(bg.img, ox, oy, bg.w * s, bg.h * s);
+    lx = ox + bg.lx * s; ly = oy + bg.ly * s; lw = Math.min(bg.lw * s * 1.06, W - 8);
+  } else {
+    const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#2a5bd8'); g.addColorStop(1, '#a9c8ff'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+  }
+  let lh = lw * L.h / L.w, ltop = ly - lh / 2;
+  const cx = wide ? Math.round((W - 180) / 2 + 12) : Math.round(W / 2);
+  let foot = wide ? Math.round(H * 0.88) : Math.round(H * 0.6), k = 2.3;
+  if (!wide) try {
+    // Platz zwischen Logo und Fenster messen (Schriftgrösse ist je Gerät verschieden)
+    const g = G.getBoundingClientRect(), sc = H / g.height, win = $('title').querySelector('.win');
+    const top = win ? (win.getBoundingClientRect().top - g.top) * sc : H;
+    foot = Math.min(ltop + lh + 6 + 30 * 2.3 + 24, top - 6);
+    // zu wenig Platz (z. B. fast quadratisches PC-Fenster): Logo nach oben schieben, damit die Figur sichtbar bleibt
+    if (preview) { const lack = 30 * 1.7 + 6 - (foot - ltop - lh); if (lack > 0) ltop = Math.max(2, ltop - lack); }
+    k = Math.max(1.2, Math.min(2.3, (foot - ltop - lh - 6) / 30));
+  } catch { }
+  if (L.ok) x.drawImage(L.img, lx - lw / 2, ltop, lw, lh);
+  else { x.font = '12px "Press Start 2P"'; x.textAlign = 'center'; x.fillStyle = '#ffd86b'; x.fillText('FLORIA', lx, ltop + lh / 2); }
+  x.imageSmoothingEnabled = false;
   if (preview) {
     const fr = Math.floor(t / 400) % 2 ? 1 : 2;
-    // Platz zwischen Logo und Fenster messen (Schriftgrösse ist je Gerät verschieden)
-    let foot = cy + 64, k = 2.3;
-    if (!wide) try {
-      const g = G.getBoundingClientRect(), sc = H / g.height, win = $('title').querySelector('.win'), lg = $('logo');
-      const top = win ? (win.getBoundingClientRect().top - g.top) * sc : H, lb = lg ? (lg.getBoundingClientRect().bottom - g.top) * sc : 0;
-      foot = Math.min(foot, top - 6);
-      // zu wenig Platz (z. B. fast quadratisches PC-Fenster): Logo nach oben schieben, damit die Figur sichtbar bleibt
-      const need = 30 * 1.7 + 6, lt = lg ? (lg.getBoundingClientRect().top - g.top) * sc : 0, lh = lb - lt;
-      const want = Math.max(4, Math.min(H * 0.22, foot - need - lh));
-      if (lg && Math.abs(want - lt) > 0.5) { lg.style.top = (want / H * 100) + '%'; }
-      k = Math.max(1.2, Math.min(2.3, (foot - (want + lh) - 6) / 30));
-    } catch { }
     x.fillStyle = '#0006'; x.beginPath(); x.ellipse(cx, foot + 2, 16 * k / 2.3, 4, 0, 0, 7); x.fill();
     const pp = palFor({ col: 200, cls: preview.cls, sex: preview.sex, hair: preview.hair }), hs = hdFor(pp);
     if (hs) hdDraw(x, hs, 'idle_d', Math.floor(t / 450), cx, foot, k);
-    else if (!pp.hd) x.drawImage(charSprite(pp, 'd', fr), cx - 18, cy, 36, 51);
-  } else { x.fillStyle = '#100c26'; x.fillRect(cx - 6, cy + 40, 12, 70); x.beginPath(); x.moveTo(cx - 10, cy + 42); x.lineTo(cx, cy + 22); x.lineTo(cx + 10, cy + 42); x.fill(); x.fillStyle = '#ffd86b'; x.fillRect(cx - 2, cy + 55, 4, 5); }
+    else if (!pp.hd) x.drawImage(charSprite(pp, 'd', fr), cx - 18, foot - 51, 36, 51);
+  }
 }
 function loop(t) {
   frameT = t; x.setTransform(SC, 0, 0, SC, 0, 0); x.imageSmoothingEnabled = false;
