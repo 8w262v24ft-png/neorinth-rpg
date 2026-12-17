@@ -21,7 +21,7 @@
 - Engine-Tests in Node: `await import('./public/shared.js'); const S = globalThis.NEO;`
 
 ## Grafik (Stand 17.12.2026)
-- Figuren: hochauflösende Atlanten in `public/sprites/` (magierin.png, magier.png, schurke.png, schurkin.png, kriegerin.png; `fx_slash` = Hieb beim Angriff), Metadaten (Frames, Fusspunkte, Animationen) inline in `index.html` (`const HD`). Pro Figur `H` = Höhe in Spielpixeln. Bilder werden erst bei Bedarf geladen (`hdLoad`). Klassen ohne Atlas nutzen die alte Pixelfigur.
+- Figuren: hochauflösende Atlanten in `public/sprites/` (magierin.png, magier.png, schurke.png, schurkin.png, kriegerin.png, krieger.png; `fx_slash` = Hieb beim Angriff), Metadaten (Frames, Fusspunkte, Animationen) inline in `index.html` (`const HD`). Pro Figur `H` = Höhe in Spielpixeln. Bilder werden erst bei Bedarf geladen (`hdLoad`). Klassen ohne Atlas nutzen die alte Pixelfigur.
 - Vorlagen vom Besitzer: Sheets 4x4 auf Grün (#00FF00) – Laufen (unten, oben, rechts, Stehen) und Kampf (Angriff, Zaubern, Treffer+Erholen, Tod), Effekte auf Schwarz (werden additiv gezeichnet). Freistellen per Farbabstand zum Grün, Standlinie je Reihe gemeinsam.
 - Kampf: eigene Figur unten links nur für Klassen mit Atlas (`drawHero`, `heroAct`), rein visuell.
 - Canvas zeichnet in Bildschirmauflösung (`SC` dynamisch in `fit()`).
