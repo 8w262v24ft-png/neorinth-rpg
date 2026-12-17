@@ -54,32 +54,38 @@ S.stats = a => {
 S.newAcc = (name, guest, cls, sex) => ({
   name, guest: !!guest, cls: S.CLS[cls] ? cls : 'krieger', sex: sex === 'w' ? 'w' : 'm', lv: 1, xp: 0, hp: 40, mp: 8, ip: 0, gold: 30,
   inv: { potion: 3 }, wpn: 'wsword', arm: 'cloth', flags: {},
-  pos: { m: 'town', x: 11, y: 12, d: 'd' }, pvp: { w: 0, l: 0 }, paid: {},
+  pos: { m: 'town', x: 14, y: 15, d: 'd' }, pvp: { w: 0, l: 0 }, paid: {},
 });
 S.innPrice = lv => 5 + lv * 3;
 
 // ---------------- Karten ----------------
 const TOWN = [
-  'TTTTTTTTTTTTTTTTTTTTTTTT',
-  'TRRRRRR..f......f.RRRRRT',
-  'THH2HHH,.........,HH4HHT',
-  'T......,,,,,,,,,,,.....T',
-  'T......,.........,.....T',
-  'T.f....,..RRRRR..,...f.T',
-  'T......,..HH3HH..,.....T',
-  'T......,.........,.....T',
-  'T,,,,,,,,,,,,,,,,,,,,,,T',
-  'T......,._______.,.....T',
-  'T..N...,.___~___.,...N.T',
-  'T......,._Q_____.,.....T',
-  'T......,.........,.....T',
-  'TRRRR..,.........,..RRRT',
-  'TH5HH..,.........,..HHHT',
-  'T.f....,.........,.f...T',
-  'T......,,,,,,,,,,,.....T',
-  'TFFFFFF....,,.....FFFFFT',
-  'T..........,,..........T',
-  'TTTTTTTTTTT11TTTTTTTTTTT',
+  'TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT',
+  'THHHHHHHHf.HHHHHHH..f........T',
+  'THHHHHHHH..HHHHHHH....HHHHHHHT',
+  'THHHHHHHH..HHHHHHH.f..HHHHHHHT',
+  'THHHHHHHH.fHHHHHHH....HHHHHHHT',
+  'THHHHHHHH..HHHHHHH....HHHHHHHT',
+  'THHHHHHHH..HHH3HHH....HHHHHHHT',
+  'THHHH2HHH.....,.......HHH4HHHT',
+  'T,,,,,,,,,,,,,,,,,,,,,,,,,,,,T',
+  'T.......,.....,,.....,.......T',
+  'T..f....,.__________.,.....f.T',
+  'T...N...,.__________.,.......T',
+  'T.......,.____~_____.,...N...T',
+  'T.f.....,._Q________.,.......T',
+  'T.......,.__________.,.......T',
+  'THHHHHH.,.....,,.....,....f..T',
+  'THHHHHH.,.....,,.....,.HHHHH.T',
+  'THHHHHH.,..f..,,.....,.HHHHH.T',
+  'THHHHHH.,.....,,.....,.HHHHH.T',
+  'THHHHHH.,.....,,..f..,.HHHHH.T',
+  'THH5HHH.,.....,,.....,.HHHHH.T',
+  'T..,....,.....,,.....,.......T',
+  'T..,,,,,,,,,,,,,,,,,,,,,,,,..T',
+  'TFFFFFFFFFFF..,,..FFFFFFFFFFFT',
+  'T....f........,,........f....T',
+  'TTTTTTTTTTTTTT11TTTTTTTTTTTTTT',
 ];
 const INN = [
   '###########',
@@ -196,20 +202,20 @@ S.MAPS = {
     exits: { '1': { m: 'over', x: 6, y: 23, d: 'd' }, '2': { m: 'inn', x: 5, y: 7, d: 'u' }, '3': { m: 'shop', x: 5, y: 7, d: 'u' },
       '4': { m: 'smith', x: 5, y: 7, d: 'u' }, '5': { m: 'house', x: 5, y: 7, d: 'u' } },
     talk: {
-      '3,10': 'Die Moosgrotte liegt im Nordosten. Man sagt, ein Hebel öffne ihre Tore.',
-      '21,10': 'Andere Abenteurer handeln gern. Tippe im Menü auf »Spieler«, um zu handeln oder ein Duell zu fordern.',
-      '10,11': 'Ältester: Der Grottenwächter ist erwacht! Rüste dich bei Schmied und Händler aus und besiege ihn.',
+      '4,11': 'Die Moosgrotte liegt im Nordosten. Man sagt, ein Hebel öffne ihre Tore.',
+      '25,12': 'Andere Abenteurer handeln gern. Tippe im Menü auf »Spieler«, um zu handeln oder ein Duell zu fordern.',
+      '11,13': 'Ältester: Der Grottenwächter ist erwacht! Rüste dich bei Schmied und Händler aus und besiege ihn.',
     },
   },
   over: {
     name: 'Neorinth-Ebene', rows: genOver(), enc: 'over',
-    exits: { 'Z': { m: 'town', x: 11, y: 17, d: 'u' }, 'Y': { m: 'dun', x: 4, y: 18, d: 'u' } },
+    exits: { 'Z': { m: 'town', x: 14, y: 24, d: 'u' }, 'Y': { m: 'dun', x: 4, y: 18, d: 'u' } },
     talk: {},
   },
-  inn: { name: 'Gasthaus »Zum Hirschen«', rows: INN, enc: null, exits: { '1': { m: 'town', x: 3, y: 3, d: 'd' } }, talk: {} },
-  shop: { name: 'Händler', rows: SHOP, enc: null, exits: { '1': { m: 'town', x: 12, y: 7, d: 'd' } }, talk: {} },
-  smith: { name: 'Schmiede', rows: SMITH, enc: null, exits: { '1': { m: 'town', x: 20, y: 3, d: 'd' } }, talk: {} },
-  house: { name: 'Wohnhaus', rows: HOUSE, enc: null, exits: { '1': { m: 'town', x: 2, y: 15, d: 'd' } },
+  inn: { name: 'Gasthaus »Zum Hirschen«', rows: INN, enc: null, exits: { '1': { m: 'town', x: 5, y: 8, d: 'd' } }, talk: {} },
+  shop: { name: 'Händler', rows: SHOP, enc: null, exits: { '1': { m: 'town', x: 14, y: 7, d: 'd' } }, talk: {} },
+  smith: { name: 'Schmiede', rows: SMITH, enc: null, exits: { '1': { m: 'town', x: 25, y: 8, d: 'd' } }, talk: {} },
+  house: { name: 'Wohnhaus', rows: HOUSE, enc: null, exits: { '1': { m: 'town', x: 3, y: 21, d: 'd' } },
     talk: { '6,5': 'Mein Mann ist mit der Karawane unterwegs. Nimm dir ruhig etwas aus der Truhe, du hast es nötiger.' } },
   dun: {
     name: 'Moosgrotte', rows: DUN, enc: 'dun',
@@ -295,7 +301,7 @@ class Engine {
     if (this.P.has(id)) this.leave(id);
     const def = S.newAcc(acc.name, acc.guest, acc.cls, acc.sex);
     for (const k in def) if (acc[k] === undefined) acc[k] = def[k];
-    if (!S.MAPS[acc.pos.m] || !S.walk(acc.pos.m, acc.pos.x, acc.pos.y, acc.flags)) acc.pos = { m: 'town', x: 11, y: 12, d: 'd' };
+    if (!S.MAPS[acc.pos.m] || !S.walk(acc.pos.m, acc.pos.x, acc.pos.y, acc.flags)) acc.pos = { m: 'town', x: 14, y: 15, d: 'd' };
     const s = S.stats(acc); acc.hp = Math.min(Math.max(1, acc.hp), s.mhp); acc.mp = Math.min(acc.mp, s.mmp);
     const p = { id, acc, send, map: acc.pos.m, x: acc.pos.x, y: acc.pos.y, d: acc.pos.d || 'd', in: true, col: colorOf(id),
       mb: 3, last: 0, safe: 4, lastChat: 0, blk: null, ui: null };
