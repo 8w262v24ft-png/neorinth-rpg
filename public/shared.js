@@ -82,7 +82,7 @@ const TOWN = [
   'THHHHH..,.....,,..f..,.HHHHH.T',
   'THH5HH..,.....,,.....,.HHHHH.T',
   'T..,....,.....,,.....,...,...T',
-  'T,,,,,,,,,,,,,,,,,,,,,,,,,,,,T',
+  'T..,,,,,,,,,,,,,,,,,,,,,,,...T',
   'TFFFFFFFFFFF..,,..FFFFFFFFFFFT',
   'T....f........,,........f....T',
   'TTTTTTTTTTTTTT11TTTTTTTTTTTTTT',
