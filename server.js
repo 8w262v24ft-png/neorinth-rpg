@@ -386,7 +386,7 @@ function enter(c, id, acc) {
   if (!acc.guest) pushBal(id);
 }
 function heroList(addr) {
-  return db.wallets[addr].list.map(id => { const h = db.heroes[id]; return { id, name: h.name, cls: h.cls, sex: h.sex, hair: h.hair, lv: h.lv, place: S.MAPS[h.pos.m] ? S.MAPS[h.pos.m].name : '' }; });
+  return db.wallets[addr].list.map(id => { const h = db.heroes[id]; return { id, name: h.name, cls: h.cls, sex: h.sex, lv: h.lv, place: S.MAPS[h.pos.m] ? S.MAPS[h.pos.m].name : '' }; });
 }
 function sendHeroes(c, extra) { c.send({ t: 'heroes', list: heroList(c.addr), max: MAX_HEROES, ...extra }); }
 function switchHero(c) {
@@ -399,7 +399,7 @@ function hello(c, m) {
     let guests = 0; for (const x of byId.keys()) if (x.startsWith('g:')) guests++;
     if (guests >= 60) { c.send({ t: 'fatal', text: 'Zu viele Gäste online. Verbinde deine Wallet.' }); return c.close(); }
     const id = 'g:' + crypto.randomBytes(6).toString('hex');
-    const ga = S.newAcc('Gast-' + (1000 + crypto.randomInt(9000)), true, m.cls, m.sex, m.hair); ga.pos.x = 9 + crypto.randomInt(7);
+    const ga = S.newAcc('Gast-' + (1000 + crypto.randomInt(9000)), true, m.cls, m.sex); ga.pos.x = 9 + crypto.randomInt(7);
     return enter(c, id, ga);
   }
   if (m.t === 'hello') {
@@ -417,7 +417,7 @@ function hello(c, m) {
     if (!S.CLS[m.cls] || (m.sex !== 'm' && m.sex !== 'w')) return sendHeroes(c, { err: 'Bitte Klasse und Geschlecht wählen.' });
     const low = name.toLowerCase();
     if (Object.values(db.heroes).some(h => h.name.toLowerCase() === low)) return sendHeroes(c, { err: 'Der Name »' + name + '« ist schon vergeben.' });
-    const h = S.newAcc(name, false, m.cls, m.sex, m.hair); h.pos.x = 9 + crypto.randomInt(7); h.gold = 0; h.v = 3; h.hist = []; h.owner = c.addr;
+    const h = S.newAcc(name, false, m.cls, m.sex); h.pos.x = 9 + crypto.randomInt(7); h.gold = 0; h.v = 3; h.hist = []; h.owner = c.addr;
     const st = S.stats(h); h.hp = st.mhp; h.mp = st.mmp;
     const id = crypto.randomBytes(6).toString('hex');
     db.heroes[id] = h; w.list.push(id); dirty = true; save();

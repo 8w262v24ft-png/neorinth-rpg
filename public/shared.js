@@ -51,14 +51,8 @@ S.stats = a => {
     agi: Math.round((5 + l) * c.agi), int: Math.round((5 + l * 2) * c.int), crit: c.crit,
   };
 };
-// Haarfarben: Schlüssel, Name, Mittelton (RGB). Originalfarbe je Klasse [Held, Heldin]
-S.HAIR = [['schwarz', 'Schwarz', [52, 48, 60]], ['braun', 'Braun', [122, 74, 42]], ['blond', 'Blond', [236, 196, 112]], ['rot', 'Rot', [196, 48, 44]],
-  ['orange', 'Orange', [232, 120, 40]], ['silber', 'Silber', [196, 202, 214]], ['blau', 'Blau', [60, 120, 224]], ['dunkelblau', 'Dunkelblau', [48, 60, 128]],
-  ['violett', 'Violett', [140, 72, 196]], ['gruen', 'Grün', [64, 156, 84]], ['rosa', 'Rosa', [240, 128, 184]]];
-S.HAIR_ORIG = { krieger: ['braun', 'blond'], magier: ['dunkelblau', 'violett'], priester: ['braun', 'blond'], schurke: ['schwarz', 'violett'] };
-S.hairOf = (cls, sex, h) => S.HAIR.some(x => x[0] === h) ? h : (S.HAIR_ORIG[cls] || S.HAIR_ORIG.krieger)[sex === 'w' ? 1 : 0];
-S.newAcc = (name, guest, cls, sex, hair) => ({
-  name, guest: !!guest, cls: S.CLS[cls] ? cls : 'krieger', sex: sex === 'w' ? 'w' : 'm', hair: S.hairOf(cls, sex, hair), lv: 1, xp: 0, hp: 40, mp: 8, ip: 0, gold: 30,
+S.newAcc = (name, guest, cls, sex) => ({
+  name, guest: !!guest, cls: S.CLS[cls] ? cls : 'krieger', sex: sex === 'w' ? 'w' : 'm', lv: 1, xp: 0, hp: 40, mp: 8, ip: 0, gold: 30,
   inv: { potion: 3 }, wpn: 'wsword', arm: 'cloth', flags: {},
   pos: { m: 'town', x: 14, y: 15, d: 'd' }, pvp: { w: 0, l: 0 }, paid: {},
 });
@@ -293,10 +287,10 @@ class Engine {
   bmap(map, m, ex) { for (const q of this.P.values()) if (q.in && q.map === map && q.id !== ex) q.send(m); }
   ball(m) { for (const q of this.P.values()) if (q.in) q.send(m); }
   busy(p) { return p.battle ? 'b' : p.duel ? 'd' : p.trade ? 't' : ''; }
-  pub(p) { return { id: p.id, name: p.acc.name, x: p.x, y: p.y, d: p.d, lv: p.acc.lv, col: p.col, cls: p.acc.cls, sex: p.acc.sex, hair: p.acc.hair, busy: this.busy(p) }; }
+  pub(p) { return { id: p.id, name: p.acc.name, x: p.x, y: p.y, d: p.d, lv: p.acc.lv, col: p.col, cls: p.acc.cls, sex: p.acc.sex, busy: this.busy(p) }; }
   me(p) {
     const a = p.acc, s = S.stats(a);
-    return { name: a.name, cls: a.cls, sex: a.sex, hair: a.hair, spells: Object.keys(S.SPELLS).filter(k => S.knows(a, k)), lv: a.lv, xp: a.xp, need: S.xpNeed(a.lv), hp: a.hp, mp: a.mp, ip: a.ip || 0, ...s,
+    return { name: a.name, cls: a.cls, sex: a.sex, spells: Object.keys(S.SPELLS).filter(k => S.knows(a, k)), lv: a.lv, xp: a.xp, need: S.xpNeed(a.lv), hp: a.hp, mp: a.mp, ip: a.ip || 0, ...s,
       gold: a.gold, inv: a.inv, wpn: a.wpn, arm: a.arm, flags: a.flags, pvp: a.pvp, guest: !!a.guest };
   }
   others(p) { const r = []; for (const q of this.P.values()) if (q.in && q.map === p.map && q.id !== p.id) r.push(this.pub(q)); return r; }
@@ -616,7 +610,7 @@ class Engine {
     q.duel = p.duel = D;
     for (const [me, op] of [['A', 'B'], ['B', 'A']]) {
       const x = this.P.get(D[me].id);
-      this.tx(x, { t: 'battle', kind: 'pvp', en: [{ k: 'hero', n: D[op].name, hp: D[op].hp, mx: D[op].mhp, col: this.P.get(D[op].id).col, cls: D[op].cls, sex: this.P.get(D[op].id).acc.sex, hair: this.P.get(D[op].id).acc.hair }], me: this.duelMe(x, D[me]), x: x.x, y: x.y });
+      this.tx(x, { t: 'battle', kind: 'pvp', en: [{ k: 'hero', n: D[op].name, hp: D[op].hp, mx: D[op].mhp, col: this.P.get(D[op].id).col, cls: D[op].cls, sex: this.P.get(D[op].id).acc.sex }], me: this.duelMe(x, D[me]), x: x.x, y: x.y });
     }
     this.pbusy(p); this.pbusy(q);
     this.duelTimer(D);
