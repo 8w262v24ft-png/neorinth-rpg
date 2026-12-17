@@ -62,7 +62,7 @@ button:disabled{color:#7f86b8}
 .cnt b{display:inline-block;min-width:2.4em;text-align:center;font-weight:normal}
 .cnt button{min-width:calc(var(--u)*14);text-align:center;padding:calc(var(--u)*1) 0;border:calc(var(--u)*.5) solid #f2f4ff60}
 input{font:inherit;color:var(--ink);background:#0007;border:calc(var(--u)*.5) solid #f2f4ffa0;border-radius:calc(var(--u)*2);padding:calc(var(--u)*2) calc(var(--u)*3);width:100%;user-select:text;-webkit-user-select:text}
-#modal{position:absolute;left:calc(var(--u)*10);right:calc(var(--u)*10);top:40%;text-align:center;font-size:1.1em}
+#modal{position:absolute;z-index:30;left:calc(var(--u)*10);right:calc(var(--u)*10);top:40%;text-align:center;font-size:1.1em}
 #modal .btns{display:flex;justify-content:center;gap:calc(var(--u)*6);margin-top:calc(var(--u)*4)}
 #modal .btns button{border:calc(var(--u)*.5) solid #f2f4ff80;text-align:center}
 #toast{position:absolute;left:50%;bottom:calc(var(--u)*90);transform:translateX(-50%);max-width:90%;text-align:center;font-size:1.05em;pointer-events:none;transition:opacity .4s}
@@ -531,6 +531,7 @@ function offlineStart() {
   setTitle('Vorschau ohne Server: Du spielst allein, ohne Wallet und echtes ' + TOK() + '.', [['Held erschaffen', () => createForm('offline')]]);
 }
 function showHeroes(m) {
+  dlgQ = []; $('dlg').classList.add('hidden'); closeModal();   // Hinweise aus der Welt schliessen
   heroData = m; mode = 'title'; B = null; closeAllUi(); closeModal();
   $('title').classList.remove('hidden'); ['hud', 'pad', 'acts', 'bui', 'loc'].forEach(i => $(i).classList.add('hidden'));
   if (m.created) return send({ t: 'play', id: m.created });
