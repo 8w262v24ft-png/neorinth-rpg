@@ -95,16 +95,16 @@ const TOWN = [
   'T....f........,,........f....T',
   'TTTTTTTTTTTTTT11TTTTTTTTTTTTTT',
 ];
-const INN = [   // Erdgeschoss: Rezeption mit Wirtin, Gaststube, Treppe nach oben (2)
+const INN = [   // Erdgeschoss, passt zum Bild sprites/gasthaus_innen.jpg: Regale oben, Wirtin hinter der Theke, Treppe nach oben (2), vier Tische, zwei Schränke
   '###########',
+  '#kk#####kk#',
   '#kkwwIwwkk#',
   '#wwcccccw2#',
-  '#wwwwwwwww#',
   '#wtwwwwwtw#',
-  '#wwwwwwwww#',
+  '#wtwwwwwtw#',
   '#wtwwwwwtw#',
   '#kwwwwwwwk#',
-  '#wwwwwwwww#',
+  '#kwwwwwwwk#',
   '#####1#####',
 ];
 const INN2 = [   // Obergeschoss: Flur mit Zimmertüren (2, jede führt ins eigene Zimmer), Gästebuch (G), Treppe nach unten (1)
@@ -240,7 +240,7 @@ const MAPS_ = {
     talk: {},
   },
   inn: { name: 'Gasthaus »Zum Hirschen«', rows: INN, enc: null, exits: { '1': { m: 'town', x: 5, y: 8, d: 'd' }, '2': { m: 'inn2', x: 5, y: 3, d: 'u' } }, talk: {} },
-  inn2: { name: 'Gasthaus · Obergeschoss', rows: INN2, enc: null, exits: { '1': { m: 'inn', x: 9, y: 3, d: 'd' }, '2': { m: 'room', x: 4, y: 4, d: 'u' } }, talk: {} },
+  inn2: { name: 'Gasthaus · Obergeschoss', rows: INN2, enc: null, exits: { '1': { m: 'inn', x: 9, y: 4, d: 'd' }, '2': { m: 'room', x: 4, y: 4, d: 'u' } }, talk: {} },
   room: { name: 'Gästezimmer', rows: ROOM, enc: null, exits: { '1': { m: 'inn2', x: 4, y: 2, d: 'd' } }, talk: {} },
   shop: { name: 'Händler', rows: SHOP, enc: null, exits: { '1': { m: 'town', x: 14, y: 7, d: 'd' } }, talk: {} },
   smith: { name: 'Schmiede', rows: SMITH, enc: null, exits: { '1': { m: 'town', x: 25, y: 8, d: 'd' } }, talk: {} },
