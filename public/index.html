@@ -410,6 +410,7 @@ function roomImg(m) {
 let smithAct = null;   // Schmied-Animation: Winken beim Ansprechen, Hammer beim Kauf (nur Anzeige)
 function mapLayer(m, f) {
   const RI = roomImg(m);
+  if (ROOMS[m] && !RI) return { empty: true, K: 1 };   // Raumbild lädt noch: schwarz statt alter Kacheln
   if (RI) {
     const K = Math.min(6, SC), key = m + '|room|' + K;
     if (mapCache[m] && mapCache[m].key === key) return mapCache[m].c;
@@ -862,6 +863,7 @@ addEventListener('keyup', e => { if (KEYS[e.key] === held) held = null; });
 
 // ===================== Zeichnen =====================
 function drawWorld(t) {
+  if (!drawWorld.pre) { drawWorld.pre = 1; roomImg('smith'); hdLoad('schmied'); }   // Schmiede-Bilder früh laden, damit beim Eintreten nichts Altes aufblitzt
   const M = S.MAPS[mapId], mw = M.rows[0].length * TS, mh = M.rows.length * TS;
   let rx = px, ry = py;
   if (tw) { const k = Math.min(1, (t - tw.t0) / tw.dur); rx = tw.fx + (px - tw.fx) * k; ry = tw.fy + (py - tw.fy) * k; if (k >= 1) tw = null; }
@@ -870,7 +872,7 @@ function drawWorld(t) {
   x.fillStyle = '#000'; x.fillRect(0, 0, W, H);
   const ML = mapLayer(mapId, me.flags), MK = ML.K || 1;
   if (MK > 1) { x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; }
-  x.drawImage(ML, cx * MK, cy * MK, Math.min(W, mw) * MK, Math.min(H, mh) * MK, dx0, dy0, Math.min(W, mw), Math.min(H, mh));
+  if (!ML.empty) x.drawImage(ML, cx * MK, cy * MK, Math.min(W, mw) * MK, Math.min(H, mh) * MK, dx0, dy0, Math.min(W, mw), Math.min(H, mh));
   x.imageSmoothingEnabled = false;
   const ox = dx0 - cx, oy = dy0 - cy; cam.ox = ox; cam.oy = oy;
   // Wasser glitzert
@@ -878,7 +880,7 @@ function drawWorld(t) {
   for (let Y = y0; Y < y0 + Math.ceil(H / TS) + 2; Y++) for (let X = x0; X < x0 + Math.ceil(W / TS) + 2; X++) if (S.tile(mapId, X, Y) === '~' && mapId !== 'town') { const p = (t / 600 + hash(X, Y, 9) * 6) % 6; if (p < 1) { x.fillStyle = '#ffffffa0'; x.fillRect(X * TS + ox + 3 + p * 6, Y * TS + oy + 6 + hash(X, Y, 2) * 6, 3, 1); } }
   const ents = [];
   // Händler & Bewohner
-  M.rows.forEach((row, Y) => { for (let X = 0; X < row.length; X++) { const ch = row[X]; if (NPCPAL[ch]) ents.push({ y: Y, f: () => (ch === 'W' && drawSmith(X * TS + ox, Y * TS + oy)) || drawChar(NPCPAL[ch], 'd', 0, X * TS + ox, Y * TS + oy, null) }); } });
+  M.rows.forEach((row, Y) => { for (let X = 0; X < row.length; X++) { const ch = row[X]; if (NPCPAL[ch]) ents.push({ y: Y, f: () => (ch === 'W' && (drawSmith(X * TS + ox, Y * TS + oy) || mapId in ROOMS)) || drawChar(NPCPAL[ch], 'd', 0, X * TS + ox, Y * TS + oy, null) }); } });
   const RO = mapId in ROOMS && roomImg(mapId);
   if (RO && RO.over && RO.over.ok) { const o = RO.over, sx = M.rows[0].length * TS / RO.w, sy = M.rows.length * TS / RO.h;
     ents.push({ y: o.row, f: () => { x.save(); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.drawImage(o.img, o.x * sx + ox, o.y * sy + oy, o.w * sx, o.h * sy); x.restore(); } }); }
