@@ -98,8 +98,8 @@ const TOWN = [
 const INN = [   // Erdgeschoss, passt zum Bild sprites/gasthaus_innen.jpg: Regale oben, Wirtin hinter der Theke, Treppe nach oben (2), vier Tische, zwei Schränke
   '###########',
   '#kk#####kk#',
-  '#kkwwIwwkk#',
-  '#wwcccccw2#',
+  '#kkccIcckk#',
+  '#wwwwwwww2#',
   '#wtwwwwwtw#',
   '#wtwwwwwtw#',
   '#wtwwwwwtw#',
@@ -126,8 +126,8 @@ S.ROOM_MAX = 8;   // Personen pro Zimmer (Mieter + Besuch)
 const SHOP = [   // passt zum Bild sprites/laden_innen.jpg (Regale oben und an den Seiten, Theke, zwei Tische)
   '###########',
   '#kk#####kk#',
-  '#kkwwSwwkk#',
-  '#wwcccccww#',
+  '#kkccScckk#',
+  '#wwwwwwwww#',
   '#kwwwwwwwk#',
   '#kwwwwwwwk#',
   '#wwwtwtwww#',
@@ -138,8 +138,8 @@ const SHOP = [   // passt zum Bild sprites/laden_innen.jpg (Regale oben und an d
 const SMITH = [   // passt zum Bild sprites/schmiede_innen.jpg (Essen links, Ambosse rechts, Theke, Regale)
   '###########',
   '#oo#####aa#',
-  '#oowwWwwaa#',
-  '#wcccccccw#',
+  '#ooccWccaa#',
+  '#wwwwwwwww#',
   '#kwwwwwwwk#',
   '#kwwwwwwwk#',
   '#wwwwwwwww#',
