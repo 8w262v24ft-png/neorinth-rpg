@@ -767,7 +767,7 @@ function tryStep(d) {
 }
 // ---- Laufen per Antippen (Wegsuche) und per Ziehen (Joystick) ----
 let route = [], mark = null, cam = { ox: 0, oy: 0 }, joy = null, hintShown = false;
-const ACT_TILES = new Set('ISWNQCLDXghc'.split(''));
+const ACT_TILES = new Set('ISWNQCLDXghcP'.split(''));   // Antippen läuft hin und spricht an (P = Briefkasten)
 function findPath(tx, ty) {
   const M = S.MAPS[mapId], f = me.flags;
   if (!M || ty < 0 || ty >= M.rows.length || tx < 0 || tx >= M.rows[0].length) return null;
