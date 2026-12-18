@@ -481,12 +481,12 @@ class Engine {
     const now = this.now(); if (p.knockT && now - p.knockT < 8000) return;
     p.knockT = now; r.ask = r.ask || {}; r.ask[p.id] = now;
     say('Du klopfst an Zimmer ' + n + ' …');
-    this.tx(o, { t: 'knock', id: p.id, name: p.acc.name, room: n });
+    this.tx(o, { t: 'knock', id: p.id, name: p.acc.name, room: n, cls: p.acc.cls, sex: p.acc.sex, hair: p.acc.hair, lv: p.acc.lv });
   }
   on_knock_ok(p, m) {
     const n = p.room, r = n && this.rooms && this.rooms[n]; if (!r || r.owner !== p.id || !r.ask || !r.ask[m.id]) return;
-    delete r.ask[m.id]; const q = this.P.get(m.id); if (!q || !q.in) return;
-    if (m.no) return this.tx(q, { t: 'toast', text: p.acc.name + ' möchte gerade keinen Besuch.' });
+    const late = this.now() - r.ask[m.id] > 40000; delete r.ask[m.id]; const q = this.P.get(m.id); if (!q || !q.in) return;
+    if (m.no || late) return this.tx(q, { t: 'toast', text: m.to || late ? 'Niemand öffnet.' : p.acc.name + ' möchte gerade keinen Besuch.' });
     r.guests.add(q.id); this.tx(q, { t: 'toast', text: p.acc.name + ' öffnet dir die Tür von Zimmer ' + n + '.' });
   }
   sleep(p, n) {

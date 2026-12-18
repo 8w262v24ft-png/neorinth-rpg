@@ -594,7 +594,7 @@ function handle(m) {
     case 'rooms': roomOcc = m.occ; break;
     case 'room': myRoom = m.n; break;
     case 'sleep': sleepFx = performance.now(); break;
-    case 'knock': showModal(m.name + ' klopft an Zimmer ' + m.room + '. Hereinlassen?', [['Hereinlassen', () => { send({ t: 'knock_ok', id: m.id }); closeModal(); }], ['Nein', () => { send({ t: 'knock_ok', id: m.id, no: 1 }); closeModal(); }]]); break;
+    case 'knock': showKnock(m); break;
     case 'me': me = m.me; hud(); if (panelKind) refreshPanel(); break;
     case 'pj': others.set(m.p.id, { ...m.p, rx: m.p.x, ry: m.p.y, mv: 0 }); if (panelKind === 'players') refreshPanel(); break;
     case 'pl': others.delete(m.id); if (panelKind === 'players') refreshPanel(); break;
@@ -1004,6 +1004,24 @@ function closePanel() { $('panel').classList.add('hidden'); panelKind = null; }
 function closeAllUi() { closePanel(); $('dlg').classList.add('hidden'); dlgQ = []; }
 function refreshPanel() { const k = panelKind; if (k === 'menu') openMenu(); else if (k === 'status') openStatus(); else if (k === 'items') openItems(); else if (k === 'players') openPlayers(); else if (k === 'shop') openShop(panelData); else if (k === 'trade') renderTrade(); else if (k === 'inn') openInn(panelData); else if (k === 'post') renderPost(); }
 $('pbody').addEventListener('click', e => { const b = e.target.closest('button[data-a]'); if (b && !b.disabled) ACTIONS[b.dataset.a](b.dataset.v, b); });
+let knockT = null;
+function showKnock(m) {   // Anklopfen: Bild, Name, Klasse und Stufe des Besuchers; nach 30 s „Niemand öffnet“
+  const answer = no => { clearTimeout(knockT); knockT = null; send({ t: 'knock_ok', id: m.id, ...(no ? { no: 1 } : {}), ...(no === 2 ? { to: 1 } : {}) }); closeModal(); };
+  showModal('', [['Hereinlassen', () => answer(0)], ['Nein', () => answer(1)]]);
+  const box = $('modal').firstChild;
+  box.innerHTML = `<p class="mini">Es klopft an Zimmer ${m.room}</p><canvas id="knockCv" width="120" height="150" style="position:static;width:calc(var(--u)*36);height:calc(var(--u)*45);display:block;margin:calc(var(--u)*2) auto;image-rendering:auto"></canvas>`
+    + `<b style="color:var(--gold);font-weight:normal">${esc(m.name)}</b><br><span class="mini">${S.clsName(m.cls, m.sex)} · Lv ${m.lv}</span><p>Hereinlassen?</p>`;
+  const c = $('knockCv'), q = c.getContext('2d'), pp = palFor({ col: 200, cls: m.cls, sex: m.sex, hair: m.hair }), t0 = performance.now();
+  const draw = () => {
+    if (!$('knockCv') || $('modal').classList.contains('hidden')) return;
+    q.clearRect(0, 0, 120, 150); const hs = hdFor(pp);
+    if (hs) hdDraw(q, hs, 'idle_d', Math.floor((performance.now() - t0) / 450), 60, 142, 5);
+    else if (!pp.hd) { q.imageSmoothingEnabled = false; q.drawImage(charSprite(pp, 'd', 0), 24, 20, 72, 102); }
+    requestAnimationFrame(draw);
+  };
+  draw();
+  clearTimeout(knockT); knockT = setTimeout(() => answer(2), 30000);
+}
 function showModal(text, btns) {
   const m = $('modal'); m.innerHTML = '<div>' + esc(text) + '</div><div class="btns"></div>';
   for (const [label, fn] of btns) { const b = document.createElement('button'); b.textContent = label; b.onclick = fn; m.querySelector('.btns').appendChild(b); }
