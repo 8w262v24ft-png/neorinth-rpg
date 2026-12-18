@@ -1191,8 +1191,10 @@ function renderPost() {
 function openInn(m) {
   if (panelKind !== 'inn') npcAct = { k: 'talk', t: performance.now(), map: 'inn' };
   const pi = priceInfo(m.price);
-  panel('GASTHAUS', `<p>„Willkommen, Reisende! Eine Nacht kostet ${fmtN(m.price)} ${TOK()}."</p><p class="mini">${pi.detail ? pi.detail + ' ' + TOK() + '<br>' : ''}HP ${me.hp}/${me.mhp} · MP ${me.mp}/${me.mmp}</p>`,
-    [['Übernachten', () => { npcAct = { k: 'give', t: performance.now(), map: 'inn' }; send({ t: 'inn' }); closePanel(); }, !pi.can], ['Nein danke', closePanel]], 'inn', m);
+  const roomTxt = m.room ? `<div class="row"><span>Dein Zimmer: <b style="color:var(--gold);font-weight:normal">Nr. ${m.room}</b> im Obergeschoss<br><span class="mini">${m.slept ? 'Du hast schon geschlafen. Eine weitere Nacht kostet wieder.' : 'Das Bett wartet auf dich.'}</span></span></div>` : '';
+  panel('GASTHAUS', `<p>„Willkommen, Reisende! Eine Nacht kostet ${fmtN(m.price)} ${TOK()}."</p>${roomTxt}<p class="mini">${pi.detail ? pi.detail + ' ' + TOK() + '<br>' : ''}HP ${me.hp}/${me.mhp} · MP ${me.mp}/${me.mmp}</p>`,
+    [[m.room ? (m.slept ? 'Noch eine Nacht' : 'Bezahlt') : 'Übernachten', () => { npcAct = { k: 'give', t: performance.now(), map: 'inn' }; send({ t: 'inn' }); closePanel(); }, !pi.can || (m.room && !m.slept)],
+     ...(m.room ? [['Auschecken', () => send({ t: 'checkout' })]] : []), ['Nein danke', closePanel]], 'inn', m);
 }
 // Chat
 function addChat(m) {

@@ -432,7 +432,7 @@ class Engine {
     if (!over && S.tile(p.map, x, y) === 'c') { const D = S.DIRS[p.d]; return this.bump(p, x + D[0], y + D[1], true); }
     const ch = S.tile(p.map, x, y), k = x + ',' + y, a = p.acc, f = a.flags, M = S.MAPS[p.map];
     const say = text => this.tx(p, { t: 'dlg', text });
-    if (ch === 'I') { p.ui = 'inn'; this.ev('shop', p); return this.tx(p, { t: 'inn', price: S.innPrice(a.lv) }); }
+    if (ch === 'I') { p.ui = 'inn'; this.ev('shop', p); return this.tx(p, { t: 'inn', price: S.innPrice(a.lv), room: p.room || 0, slept: !!p.slept }); }
     if (ch === 'S' || ch === 'W') { p.ui = ch; this.ev('shop', p); return this.tx(p, { t: 'shop', name: S.SHOPS[ch].name, items: S.SHOPS[ch].items }); }
     if (ch === 'P') {
       if (a.guest) return say('Ein Briefkasten. Post gibt es nur mit verbundener Wallet.');
@@ -469,11 +469,13 @@ class Engine {
   freeRoom(p) {
     const n = p.room; if (!n || !this.rooms || !this.rooms[n] || this.rooms[n].owner !== p.id) { p.room = null; return; }
     this.rooms[n] = null; p.room = null; p.slept = false;
+    if (p.in) { this.tx(p, { t: 'room', n: 0 }); this.tx(p, { t: 'toast', text: 'Du hast aus Zimmer ' + n + ' ausgecheckt.' }); }
     for (const q of this.P.values()) if (q.in && q.map === 'room' + n && q !== p) {   // Besucher vor die Tür
       this.changeMap(q, { m: 'inn2', x: ROOM_DOOR[n - 1], y: 2, d: 'd' }); this.tx(q, { t: 'toast', text: 'Der Gast ist abgereist, das Zimmer wird aufgeräumt.' });
     }
     this.roomsChanged();
   }
+  on_checkout(p) { if (p.ui === 'inn' && p.room) { this.freeRoom(p); this.tx(p, { t: 'inn', price: S.innPrice(p.acc.lv), room: 0, slept: false }); } }
   knock(p, n) {
     const r = this.rooms && this.rooms[n], say = text => this.tx(p, { t: 'dlg', text });
     if (!r) return say('Zimmer ' + n + ' ist frei. Bei der Wirtin unten kannst du ein Zimmer mieten.');
@@ -517,7 +519,7 @@ class Engine {
       if (!this.rooms[n]) { this.rooms[n] = { owner: p.id, guests: new Set() }; this.roomsChanged(); }
       p.room = n; p.slept = false;
       this.tx(p, { t: 'room', n });
-      this.tx(p, { t: 'dlg', text: '„Hier ist dein Schlüssel für Zimmer ' + n + '. Die Treppe hinauf, gute Nacht!“' });
+      this.tx(p, { t: 'dlg', text: '„Hier ist dein Schlüssel für Zimmer ' + n + '. Die Treppe hinauf, gute Nacht!“ Auschecken kannst du bei mir, oder du verlässt einfach das Gasthaus.' });
     } else if (req.kind === 'mail') {
       return this.mailDone(a, req);
     } else if (req.kind === 'buy') {
