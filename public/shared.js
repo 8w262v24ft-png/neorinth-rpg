@@ -106,11 +106,12 @@ const INN = [
   '#wwwwwwwww#',
   '#####1#####',
 ];
-const SHOP = [
+const SHOP = [   // passt zum Bild sprites/laden_innen.jpg (Regale oben und an den Seiten, Theke, zwei Tische)
   '###########',
+  '#kk#####kk#',
   '#kkwwSwwkk#',
   '#wwcccccww#',
-  '#wwwwwwwww#',
+  '#kwwwwwwwk#',
   '#kwwwwwwwk#',
   '#wwwtwtwww#',
   '#wwwwwwwww#',
@@ -208,7 +209,7 @@ function genOver() {
 S.MAPS = {
   town: {
     name: 'Elmsfeld', rows: TOWN, enc: null,
-    exits: { '1': { m: 'over', x: 6, y: 23, d: 'd' }, '2': { m: 'inn', x: 5, y: 7, d: 'u' }, '3': { m: 'shop', x: 5, y: 7, d: 'u' },
+    exits: { '1': { m: 'over', x: 6, y: 23, d: 'd' }, '2': { m: 'inn', x: 5, y: 7, d: 'u' }, '3': { m: 'shop', x: 5, y: 8, d: 'u' },
       '4': { m: 'smith', x: 5, y: 8, d: 'u' }, '5': { m: 'house', x: 5, y: 7, d: 'u' } },
     talk: {
       '4,11': 'Die Moosgrotte liegt im Nordosten. Man sagt, ein Hebel öffne ihre Tore.',

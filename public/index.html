@@ -405,7 +405,8 @@ function drawProp(p, ox, oy) {
   x.restore();
 }
 // Innenräume als ganzes Bild (statt Kacheln); over = Teil, der vor Figuren liegt (Theke)
-const ROOMS = { smith: { src: 'sprites/schmiede_innen.jpg', over: { src: 'sprites/schmiede_theke.png', x: 297, y: 265, w: 659, h: 130, row: 2.9 }, w: 1252, h: 1079 } };
+const ROOMS = { smith: { src: 'sprites/schmiede_innen.jpg', over: { src: 'sprites/schmiede_theke.png', x: 297, y: 265, w: 659, h: 130, row: 2.9 }, w: 1252, h: 1079 },
+  shop: { src: 'sprites/laden_innen.jpg', over: { src: 'sprites/laden_theke.png', x: 335, y: 270, w: 662, h: 125, row: 2.9 }, w: 1327, h: 1096 } };
 function roomImg(m) {
   const r = ROOMS[m]; if (!r) return null;
   if (!r.img) { r.img = new Image(); r.img.onload = () => r.ok = true; r.img.src = r.src; if (r.over) { r.over.img = new Image(); r.over.img.onload = () => r.over.ok = true; r.over.img.src = r.over.src; } }
@@ -872,7 +873,7 @@ addEventListener('keyup', e => { if (KEYS[e.key] === held) held = null; });
 
 // ===================== Zeichnen =====================
 function drawWorld(t) {
-  if (!drawWorld.pre) { drawWorld.pre = 1; roomImg('smith'); hdLoad('schmied'); hdLoad('haendler'); hdLoad('wirtin'); }   // Schmiede-Bilder früh laden, damit beim Eintreten nichts Altes aufblitzt
+  if (!drawWorld.pre) { drawWorld.pre = 1; roomImg('smith'); roomImg('shop'); hdLoad('schmied'); hdLoad('haendler'); hdLoad('wirtin'); }   // Schmiede-Bilder früh laden, damit beim Eintreten nichts Altes aufblitzt
   const M = S.MAPS[mapId], mw = M.rows[0].length * TS, mh = M.rows.length * TS;
   let rx = px, ry = py;
   if (tw) { const k = Math.min(1, (t - tw.t0) / tw.dur); rx = tw.fx + (px - tw.fx) * k; ry = tw.fy + (py - tw.fy) * k; if (k >= 1) tw = null; }
@@ -910,7 +911,7 @@ function drawWorld(t) {
   if (joy && joy.on) { x.fillStyle = 'rgba(255,255,255,.12)'; x.beginPath(); x.arc(joy.ox, joy.oy, 16, 0, 7); x.fill(); const dx = joy.x - joy.ox, dy = joy.y - joy.oy, m = Math.hypot(dx, dy) || 1, k = Math.min(1, 14 / m); x.fillStyle = 'rgba(255,255,255,.35)'; x.beginPath(); x.arc(joy.ox + dx * k, joy.oy + dy * k, 7, 0, 7); x.fill(); }
 }
 // Händler als HD-Figuren (nur Anzeige): Winken beim Ansprechen, eigene Bewegung beim Kauf
-const NPCHD = { W: { k: 'schmied', map: 'smith', dy: 12, buy: 'hammer' }, S: { k: 'haendler', map: 'shop', dy: 27, buy: 'give', clip: true }, I: { k: 'wirtin', map: 'inn', dy: 27, buy: 'give', clip: true } };
+const NPCHD = { W: { k: 'schmied', map: 'smith', dy: 12, buy: 'hammer' }, S: { k: 'haendler', map: 'shop', dy: 12, buy: 'give' }, I: { k: 'wirtin', map: 'inn', dy: 27, buy: 'give', clip: true } };
 let npcAct = null;
 function drawMailbox(cx, by) {   // Briefkasten (gezeichnet): Holzpfosten, blauer Kasten mit Goldrand und rotem Fähnchen
   x.save(); x.imageSmoothingEnabled = true;
