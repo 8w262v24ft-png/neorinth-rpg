@@ -278,7 +278,7 @@ async function finishSign(c, m) {
     if (p && p.acc === hero) engine.grant(p, ps.req);
     else if (hero && ps.req.kind === 'mail') engine.mailDone(hero, ps.req);
     else if (hero && ps.req.kind === 'buy') hero.inv[ps.req.i] = (hero.inv[ps.req.i] || 0) + 1;
-    else if (hero && ps.req.kind === 'inn') hero.inn = { slept: 0 };   // bezahlte Nacht bleibt am Helden, auch wenn er inzwischen offline ist
+    else if (hero && ps.req.kind === 'inn') hero.inn = { at: ps.req.at || 'hirsch', slept: 0 };   // bezahlte Nacht bleibt am Helden, auch wenn er inzwischen offline ist
     dirty = true; save();
     c.send({ t: 'buy_res', ok: true, label: ps.req.label, tx: r.hash });
   } catch (e) { if (!sent) back(); c.send({ t: 'buy_res', ok: false, err: String(e.message || e).slice(0, 160) }); console.error('Kauf', addr, e.message); }

@@ -1042,7 +1042,7 @@ function nextAsk() {
   showModal('', knock ? [['Hereinlassen', () => answer(0)], ['Nein', () => answer(1)]] : [['Annehmen', () => answer(0)], ['Ablehnen', () => answer(1)]]);
   const box = $('modal').firstChild;
   box.innerHTML = `<p class="mini">${knock ? 'Es klopft an deine Tür' : 'Einladung ins Zimmer'}</p><canvas id="askCv" width="120" height="150" style="position:static;width:calc(var(--u)*36);height:calc(var(--u)*45);display:block;margin:calc(var(--u)*2) auto;image-rendering:auto"></canvas>`
-    + `<b style="color:var(--gold);font-weight:normal">${esc(m.name)}</b><br><span class="mini">${S.clsName(m.cls, m.sex)} · Lv ${m.lv}</span><p>${knock ? 'Hereinlassen?' : 'lädt dich in ' + (m.sex === 'w' ? 'ihr' : 'sein') + ' Zimmer ein.'}</p>`;
+    + `<b style="color:var(--gold);font-weight:normal">${esc(m.name)}</b><br><span class="mini">${S.clsName(m.cls, m.sex)} · Lv ${m.lv}</span><p>${knock ? 'Hereinlassen?' : 'lädt dich in ' + (m.sex === 'w' ? 'ihr' : 'sein') + ' Zimmer ein.'}</p>${!knock && m.inn ? `<p class="mini">${esc(m.inn)} in ${esc(m.town)}</p>` : ''}`;
   const c = $('askCv'), q = c.getContext('2d'), pp = palFor({ col: 200, cls: m.cls, sex: m.sex, hair: m.hair }), t0 = performance.now();
   const draw = () => {
     if ($('askCv') !== c || $('modal').classList.contains('hidden')) return;
@@ -1220,13 +1220,15 @@ function renderPost() {
     [['Brief schreiben', () => postWrite(postDraft && postDraft.to, '')], ['Schließen', closePanel]], 'post');
 }
 function openInn(m) {
-  if (panelKind !== 'inn') npcAct = { k: 'talk', t: performance.now(), map: 'inn' };
+  if (panelKind !== 'inn') npcAct = { k: 'talk', t: performance.now(), map: mapId };
   const pi = priceInfo(m.price), price = fmtN(m.price) + ' ' + TOK();
+  if (m.other) return panel('GASTHAUS', `<p>„Du hast noch ein Zimmer im ${esc(m.other)}. Möchtest du dort auschecken und hier übernachten? Eine Nacht kostet ${price}."</p><p class="mini">${pi.detail ? pi.detail + ' ' + TOK() : ''}</p>`,
+    [['Hier übernachten', () => { npcAct = { k: 'give', t: performance.now(), map: mapId }; send({ t: 'inn', move: 1 }); closePanel(); }, !pi.can], ['Nein danke', closePanel]], 'inn', m);
   const txt = m.inn === 1 ? '„Du hast schon bezahlt. Dein Zimmer ist oben: die Treppe hinauf und durch eine der Türen."'
     : m.inn === 2 ? '„Gut geschlafen? Wenn du das Gasthaus verlässt, checkst du automatisch aus. Eine weitere Nacht kostet ' + price + '."'
     : '„Willkommen, Reisende! Eine Nacht kostet ' + price + '. Du bekommst ein eigenes Zimmer im Obergeschoss."';
   panel('GASTHAUS', `<p>${txt}</p><p class="mini">${pi.detail ? pi.detail + ' ' + TOK() + '<br>' : ''}HP ${me.hp}/${me.mhp} · MP ${me.mp}/${me.mmp}</p>`,
-    [[m.inn === 1 ? 'Bezahlt' : m.inn === 2 ? 'Noch eine Nacht' : 'Übernachten', () => { npcAct = { k: 'give', t: performance.now(), map: 'inn' }; send({ t: 'inn' }); closePanel(); }, !pi.can || m.inn === 1],
+    [[m.inn === 1 ? 'Bezahlt' : m.inn === 2 ? 'Noch eine Nacht' : 'Übernachten', () => { npcAct = { k: 'give', t: performance.now(), map: mapId }; send({ t: 'inn' }); closePanel(); }, !pi.can || m.inn === 1],
      ...(m.inn ? [['Auschecken', () => askCheckout(m.inn)]] : []), ['Nein danke', closePanel]], 'inn', m);
 }
 function askCheckout(inn) {   // vor dem Schlafen nachfragen: die bezahlte Nacht verfällt
@@ -1250,7 +1252,7 @@ function openGb() {
   if (!gbData) return;
   if (panelKind === 'gb' && $('gblist')) { $('gblist').innerHTML = gbRows(); $('gbinfo').textContent = gbInfo; return; }
   gbQ = ''; gbInfo = '';
-  panel('GÄSTEBUCH', `<p class="mini">Alle Gäste, die gerade online sind. Brennt das Licht, ist der Gast im Zimmer und du kannst anklopfen.</p>
+  panel('GÄSTEBUCH', `<p class="mini">${gbData.place ? esc(gbData.place) + '. ' : ''}Alle Gäste dieses Hauses, die gerade online sind. Brennt das Licht, ist der Gast im Zimmer und du kannst anklopfen.</p>
     <input id="gbq" maxlength="14" autocomplete="off" placeholder="Name suchen …"><p id="gbinfo" class="mini" style="color:var(--gold)"></p><div id="gblist">${gbRows()}</div>`,
     [['Schließen', closePanel]], 'gb');
   $('gbq').addEventListener('input', e => { gbQ = e.target.value; $('gblist').innerHTML = gbRows(); });
@@ -1273,7 +1275,7 @@ function mrNear() {
 function openMyRoom() {
   const D = mrData; if (!D) return;
   if (!D.inn) { if (panelKind === 'myroom') closePanel(); return; }
-  const st = (D.inn === 1 ? 'Bezahlt, dein Bett wartet auf dich.' : 'Ausgeschlafen. Beim Verlassen des Gasthauses checkst du aus.');
+  const st = (D.place ? D.place + '. ' : '') + (D.inn === 1 ? 'Bezahlt, dein Bett wartet auf dich.' : 'Ausgeschlafen. Beim Verlassen des Gasthauses checkst du aus.');
   const dnd = `<div class="row"><span>Bitte nicht stören<br><span class="mini">${D.dnd ? 'Niemand kann anklopfen, Einladungen gehen weiter.' : 'Gäste dürfen anklopfen.'}</span></span><button data-a="dnd">${D.dnd ? 'An' : 'Aus'}</button></div>`;
   if (panelKind === 'myroom' && mrHere === D.here && $('mrst')) {   // nur Teile erneuern, damit das Suchfeld den Fokus behält
     $('mrst').textContent = st; $('mrdnd').innerHTML = dnd; if (D.here) { $('mrvis').innerHTML = mrVis(); $('mrnear').innerHTML = mrNear(); } return;
