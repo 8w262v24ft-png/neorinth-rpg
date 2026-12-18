@@ -278,6 +278,7 @@ async function finishSign(c, m) {
     if (p && p.acc === hero) engine.grant(p, ps.req);
     else if (hero && ps.req.kind === 'mail') engine.mailDone(hero, ps.req);
     else if (hero && ps.req.kind === 'buy') hero.inv[ps.req.i] = (hero.inv[ps.req.i] || 0) + 1;
+    else if (hero && ps.req.kind === 'inn') hero.inn = { slept: 0 };   // bezahlte Nacht bleibt am Helden, auch wenn er inzwischen offline ist
     dirty = true; save();
     c.send({ t: 'buy_res', ok: true, label: ps.req.label, tx: r.hash });
   } catch (e) { if (!sent) back(); c.send({ t: 'buy_res', ok: false, err: String(e.message || e).slice(0, 160) }); console.error('Kauf', addr, e.message); }
@@ -398,7 +399,7 @@ function enter(c, id, acc) {
   if (!acc.guest) pushBal(id);
 }
 function heroList(addr) {
-  return db.wallets[addr].list.map(id => { const h = db.heroes[id]; return { id, name: h.name, cls: h.cls, sex: h.sex, hair: h.hair, lv: h.lv, place: S.MAPS[h.pos.m] ? S.MAPS[h.pos.m].name : '' }; });
+  return db.wallets[addr].list.map(id => { const h = db.heroes[id]; return { id, name: h.name, cls: h.cls, sex: h.sex, hair: h.hair, lv: h.lv, place: S.mapName(h.pos.m) }; });
 }
 function sendHeroes(c, extra) { c.send({ t: 'heroes', list: heroList(c.addr), max: MAX_HEROES, ...extra }); }
 function switchHero(c) {
@@ -411,7 +412,8 @@ function hello(c, m) {
     let guests = 0; for (const x of byId.keys()) if (x.startsWith('g:')) guests++;
     if (guests >= 60) { c.send({ t: 'fatal', text: 'Zu viele Gäste online. Verbinde deine Wallet.' }); return c.close(); }
     const id = 'g:' + crypto.randomBytes(6).toString('hex');
-    const ga = S.newAcc('Gast-' + (1000 + crypto.randomInt(9000)), true, m.cls, m.sex, m.hair); ga.pos.x = 9 + crypto.randomInt(7);
+    let gn; do gn = 'Gast-' + (1000 + crypto.randomInt(9000)); while (engine.byName(gn));   // Namen sind eindeutig (Zimmer, Post)
+    const ga = S.newAcc(gn, true, m.cls, m.sex, m.hair); ga.pos.x = 9 + crypto.randomInt(7);
     return enter(c, id, ga);
   }
   if (m.t === 'hello') {
