@@ -60,8 +60,10 @@ S.hairOf = (cls, sex, h) => S.HAIR.some(x => x[0] === h) ? h : (S.HAIR_ORIG[cls]
 S.newAcc = (name, guest, cls, sex, hair) => ({
   name, guest: !!guest, cls: S.CLS[cls] ? cls : 'krieger', sex: sex === 'w' ? 'w' : 'm', hair: S.hairOf(cls, sex, hair), lv: 1, xp: 0, hp: 40, mp: 8, ip: 0, gold: 30,
   inv: { potion: 3 }, wpn: 'wsword', arm: 'cloth', flags: {},
-  pos: { m: 'town', x: 14, y: 15, d: 'd' }, pvp: { w: 0, l: 0 }, paid: {},
+  pos: { m: 'town', x: 14, y: 15, d: 'd' }, pvp: { w: 0, l: 0 }, paid: {}, mail: [],
 });
+// Post: Briefkasten vor dem Gasthaus (Feld P). Porto nur mit Gegenständen (in 0,001 NEORINTH), Briefe liegen 30 Tage
+S.POST = { porto: 5, items: 3, days: 30, subj: 40, text: 600, box: 30 };
 S.innPrice = lv => 5 + lv * 3;
 
 // ---------------- Karten ----------------
@@ -73,7 +75,7 @@ const TOWN = [
   'T.HHHHHHH.fHHHHHH......HHHHHHT',
   'THHHHHHHH..HHHHHH.....HHHHHH.T',
   'THHHHHHHH..HHH3HHH....HHHHHHHT',
-  'THHHH2HHH.....,.......HHH4HHHT',
+  'THHHH2HHHP....,.......HHH4HHHT',
   'T,,,,,,,,,,,,,,,,,,,,,,,,,,,,T',
   'T.......,.....,,.....,.......T',
   'T..f....,.__________.,.....f.T',
@@ -247,7 +249,7 @@ S.ENC = {
 };
 
 S.tile = (m, x, y) => { const r = S.MAPS[m] && S.MAPS[m].rows[y]; return r ? r[x] : undefined; };
-const SOLID = new Set('T~^#RHFcISWNQCLbktao'.split(''));
+const SOLID = new Set('T~^#RHFcISWNQCLbktaoP'.split(''));
 S.walk = (m, x, y, f, blk) => {
   const ch = S.tile(m, x, y);
   if (ch === undefined) return false;
@@ -316,6 +318,8 @@ class Engine {
     this.P.set(id, p);
     this.tx(p, { t: 'init', id, me: this.me(p), m: p.map, x: p.x, y: p.y, d: p.d, blk: p.blk, players: this.others(p) });
     this.bmap(p.map, { t: 'pj', p: this.pub(p) }, id);
+    const unread = (acc.mail || []).filter(l => !l.read).length;
+    if (unread && !acc.guest) this.tx(p, { t: 'toast', text: unread === 1 ? 'Im Briefkasten vor dem Gasthaus liegt ein Brief für dich.' : 'Im Briefkasten vor dem Gasthaus liegen ' + unread + ' Briefe für dich.' });
     return p;
   }
   leave(id) {
@@ -396,6 +400,10 @@ class Engine {
     const say = text => this.tx(p, { t: 'dlg', text });
     if (ch === 'I') { p.ui = 'inn'; this.ev('shop', p); return this.tx(p, { t: 'inn', price: S.innPrice(a.lv) }); }
     if (ch === 'S' || ch === 'W') { p.ui = ch; this.ev('shop', p); return this.tx(p, { t: 'shop', name: S.SHOPS[ch].name, items: S.SHOPS[ch].items }); }
+    if (ch === 'P') {
+      if (a.guest) return say('Ein Briefkasten. Post gibt es nur mit verbundener Wallet.');
+      p.ui = 'post'; return this.postBox(p);
+    }
     if (ch === 'N' || ch === 'Q') return say(M.talk[k] || 'Schönes Wetter heute.');
     if (ch === 'C') {
       const ck = p.map + ':' + k; f.chests = f.chests || {};
@@ -432,6 +440,8 @@ class Engine {
     if (req.kind === 'inn') {
       const s = S.stats(a); a.hp = s.mhp; a.mp = s.mmp;
       this.tx(p, { t: 'dlg', text: 'Du schläfst tief und fest. HP und MP sind wieder voll.' });
+    } else if (req.kind === 'mail') {
+      return this.mailDone(a, req);
     } else if (req.kind === 'buy') {
       a.inv[req.i] = (a.inv[req.i] || 0) + 1;
       this.tx(p, { t: 'toast', text: S.ITEMS[req.i].n + ' gekauft.' });
@@ -732,6 +742,86 @@ class Engine {
     A.trade = B.trade = null;
     for (const x of [A, B]) { this.dirty(x); this.tx(x, { t: 'me', me: this.me(x) }); this.tx(x, { t: 'trade_end', ok: true, why: 'Handel abgeschlossen!' }); this.pbusy(x); }
     this.ev('trade', A, B);
+  }
+  // ---- Post ----
+  findAcc(name) {
+    const n = String(name || '').trim().toLowerCase(); if (!n) return null;
+    return (this.o.accounts ? this.o.accounts() : []).find(a => a && !a.guest && a.name && a.name.toLowerCase() === n) || null;
+  }
+  online(acc) { for (const q of this.P.values()) if (q.in && q.acc === acc) return q; return null; }
+  postBox(p) {
+    const a = p.acc, P = S.POST, day = 864e5;
+    a.mail = a.mail || [];
+    const box = a.mail.slice().reverse().map(l => ({ id: l.id, from: l.from, subj: l.subj, text: l.text, items: l.items || {}, t: l.t, read: !!l.read, ret: !!l.ret,
+      exp: l.ret ? null : l.t + P.days * day }));
+    this.tx(p, { t: 'post', box, porto: P.porto, max: P.items, subj: P.subj, text: P.text });
+  }
+  deliver(to, letter) {
+    to.mail = to.mail || []; to.mail.push(letter); this.ev('mail', { acc: to });
+    const q = this.online(to);
+    if (q) { this.tx(q, { t: 'toast', text: 'Neue Post von ' + letter.from + '!' }); if (q.ui === 'post') this.postBox(q); }
+  }
+  refund(acc, req) {   // reservierte Gegenstände zurück (Zahlung abgebrochen oder fehlgeschlagen)
+    if (!acc || !req || req.kind !== 'mail') return;
+    for (const k in req.letter.items) acc.inv[k] = (acc.inv[k] || 0) + req.letter.items[k];
+    this.ev('mail', { acc }); const q = this.online(acc);
+    if (q) { this.tx(q, { t: 'me', me: this.me(q) }); this.tx(q, { t: 'toast', text: 'Brief nicht verschickt, die Gegenstände sind wieder in deinem Beutel.' }); }
+  }
+  mailDone(from, req) {   // nach bezahltem Porto (oder ohne Porto) zustellen
+    const to = this.findAcc(req.to), q = this.online(from);
+    if (!to) return this.refund(from, req);
+    this.deliver(to, req.letter);
+    if (q) { this.tx(q, { t: 'me', me: this.me(q) }); this.tx(q, { t: 'toast', text: 'Brief an ' + to.name + ' verschickt.' }); this.tx(q, { t: 'post_sent' }); if (q.ui === 'post') this.postBox(q); }
+  }
+  on_mail_send(p, m) {
+    const a = p.acc, P = S.POST, fail = text => this.tx(p, { t: 'toast', text });
+    if (p.ui !== 'post' || this.busy(p) || a.guest) return;
+    const subj = String(m.subj || '').trim().slice(0, P.subj), text = String(m.text || '').trim().slice(0, P.text);
+    const items = {}; let n = 0;
+    for (const k in (m.items && typeof m.items === 'object' ? m.items : {})) {
+      const c = Math.floor(+m.items[k]); if (!(c > 0)) continue;
+      const it = S.ITEMS[k]; if (!it || it.trade === false) return fail('Das kann man nicht verschicken.');
+      if (!(a.inv[k] >= c)) return fail('So viele hast du nicht.');
+      items[k] = c; if (++n > P.items) return fail('Höchstens ' + P.items + ' verschiedene Gegenstände pro Brief.');
+    }
+    if (!text && !n) return fail('Der Brief ist leer.');
+    const to = this.findAcc(m.to);
+    if (!to) return fail('Einen Helden mit diesem Namen gibt es nicht.');
+    if (to === a) return fail('An dich selbst kannst du keinen Brief schicken.');
+    if ((to.mail || []).length >= P.box) return fail('Der Briefkasten von ' + to.name + ' ist voll.');
+    for (const k in items) { a.inv[k] -= items[k]; if (a.inv[k] <= 0) delete a.inv[k]; }   // reservieren
+    const letter = { id: Math.floor(this.rand() * 2e9).toString(36) + this.now().toString(36), from: a.name, subj: subj || '(ohne Betreff)', text, items, t: this.now(), read: 0 };
+    const req = { kind: 'mail', price: P.porto, label: 'Porto: Brief an ' + to.name, to: to.name, letter };
+    this.dirty(p); this.tx(p, { t: 'me', me: this.me(p) });
+    if (n && this.o.charge) return this.o.charge(p, req);
+    this.mailDone(a, req);
+  }
+  letter(p, id) { return (p.acc.mail || []).find(l => l.id === id); }
+  on_mail_read(p, m) { const l = p.ui === 'post' && this.letter(p, m.id); if (l && !l.read) { l.read = 1; this.dirty(p); } }
+  on_mail_take(p, m) {
+    const l = p.ui === 'post' && !this.busy(p) && this.letter(p, m.id); if (!l) return;
+    let got = 0; for (const k in (l.items || {})) { if (!S.ITEMS[k]) continue; p.acc.inv[k] = (p.acc.inv[k] || 0) + l.items[k]; got++; }
+    l.items = {}; l.read = 1; this.dirty(p);
+    this.tx(p, { t: 'me', me: this.me(p) }); if (got) this.tx(p, { t: 'toast', text: 'Gegenstände in den Beutel gelegt.' });
+    this.postBox(p);
+  }
+  on_mail_del(p, m) {
+    const a = p.acc, l = p.ui === 'post' && this.letter(p, m.id); if (!l) return;
+    if (Object.keys(l.items || {}).length) return this.tx(p, { t: 'toast', text: 'Nimm zuerst die Gegenstände heraus.' });
+    a.mail = a.mail.filter(x => x !== l); this.dirty(p); this.postBox(p);
+  }
+  postSweep() {   // nach 30 Tagen: Gegenstände zurück an den Absender, leere Briefe weg
+    const lim = this.now() - S.POST.days * 864e5;
+    for (const a of (this.o.accounts ? this.o.accounts() : [])) {
+      if (!a || !a.mail || !a.mail.length) continue;
+      const keep = [];
+      for (const l of a.mail) {
+        if (l.ret || l.t > lim) { keep.push(l); continue; }
+        const back = Object.keys(l.items || {}).length && this.findAcc(l.from);
+        if (back) this.deliver(back, { id: l.id + 'r', from: 'Post', subj: 'Zurück: ' + l.subj, text: 'Dein Brief an ' + a.name + ' wurde 30 Tage lang nicht abgeholt. Die Gegenstände kommen zurück.', items: l.items, t: this.now(), read: 0, ret: 1 });
+      }
+      if (keep.length !== a.mail.length) { a.mail = keep; this.ev('mail', { acc: a }); const q = this.online(a); if (q && q.ui === 'post') this.postBox(q); }
+    }
   }
   on_trade_cancel(p) { if (p.trade) this.closeTrade(p.trade, p.acc.name + ' hat den Handel abgebrochen.'); }
   closeTrade(T, why) {

@@ -86,9 +86,9 @@ const engine = new S.Engine({
   log: e => console.error(e),
   earnCap: p => p.acc.guest ? Infinity : EARN_CAP,
   noTradeGold: true,
-  charge: (p, req) => startCharge(p, req),
+  charge: (p, req) => startCharge(p, req).then(ok => { if (!ok) engine.refund(p.acc, req); }),   // Brief: reservierte Gegenstände zurück, wenn keine Zahlung zustande kommt
   onEvent: (k, p) => {
-    if (!p || p.acc.guest) return;
+    if (!p || !p.acc || p.acc.guest) return;
     dirty = true;
     if (k === 'shop') payLoot(p.id);            // Beute wird ausgezahlt, sobald NEORINTH gebraucht wird
   },
@@ -205,11 +205,18 @@ function payLoot(addr, acc = cur(addr)) {
 
 // ---- Kaufen: Spieler unterschreibt eine Überweisung an die Spiel-Wallet in Keplr ----
 const pendingSign = new Map();
+function dropSign(addr) {   // offene Zahlung verwerfen; bei Briefen die reservierten Gegenstände zurückgeben
+  const ps = pendingSign.get(addr); if (!ps) return;
+  pendingSign.delete(addr); if (ps.req.kind === 'mail') engine.refund(db.heroes[ps.hero], ps.req);
+}
+setInterval(() => { const now = Date.now(); for (const [a, ps] of pendingSign) if (ps.exp < now) dropSign(a); }, 30000);
+setInterval(() => engine.postSweep(), 3600e3); setTimeout(() => engine.postSweep(), 10e3);   // Briefe nach 30 Tagen zurück
 async function startCharge(p, req) {
   const addr = p.id, toast = text => engine.tx(p, { t: 'toast', text });
   if (!E.MNEMONIC) return toast('Die Spiel-Wallet ist noch nicht eingerichtet.');
   const ps = pendingSign.get(addr);
   if (ps && ps.exp > Date.now()) return toast('Ein Kauf wartet noch auf Bestätigung.');
+  if (ps) dropSign(addr);
   try {
     const game = await gameAddress(); if (!game) throw new Error('Spiel-Wallet nicht erreichbar');
     const price = BigInt(req.price) * COIN, total = price + BUY_FEE;
@@ -225,6 +232,7 @@ async function startCharge(p, req) {
       memo: 'Neorinth: ' + req.label };
     pendingSign.set(addr, { id, req, doc, hero: db.wallets[addr].active, exp: Date.now() + 180e3 });
     engine.tx(p, { t: 'sign', id, doc, label: req.label, price: price.toString(), fee: BUY_FEE.toString(), total: total.toString() });
+    return true;
   } catch (e) { toast('Kauf nicht möglich: ' + String(e.message || e).slice(0, 120)); }
 }
 const canon = v => Array.isArray(v) ? '[' + v.map(canon).join(',') + ']' : v && typeof v === 'object' ? '{' + Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + canon(v[k])).join(',') + '}' : JSON.stringify(v);
@@ -248,7 +256,9 @@ async function finishSign(c, m) {
   const addr = c.id, ps = pendingSign.get(addr);
   if (!ps || ps.id !== m.id) return;
   pendingSign.delete(addr);
-  if (m.cancel) return c.send({ t: 'buy_res', ok: false, err: 'Kauf abgebrochen.' });
+  const back = () => { if (ps.req.kind === 'mail') engine.refund(db.heroes[ps.hero], ps.req); };
+  if (m.cancel) { back(); return c.send({ t: 'buy_res', ok: false, err: ps.req.kind === 'mail' ? 'Brief nicht verschickt.' : 'Kauf abgebrochen.' }); }
+  let sent = false;
   const s = m.signed, sig = m.sig, d = ps.doc;
   try {
     // Keplr liefert die Felder sortiert zurück – deshalb unabhängig von der Reihenfolge vergleichen
@@ -258,17 +268,19 @@ async function finishSign(c, m) {
       : (s.memo || '') !== d.memo ? 'memo' : null;
     if (bad) { console.error('Kauf: Abweichung bei', bad, JSON.stringify({ erwartet: bad === 'msgs' ? d.msgs : d[bad], erhalten: s && (bad === 'msgs' ? s.msgs : s[bad]) }).slice(0, 600)); throw new Error('Die unterschriebenen Daten passen nicht zum Kauf (' + bad + ').'); }
     c.send({ t: 'toast', text: 'Zahlung wird bestätigt …' });
-    const r = await broadcast(await buildAminoTx(s, sig));
+    const r = await broadcast(await buildAminoTx(s, sig)); sent = true;
+    if (!r.ok && ps.req.kind === 'mail') { engine.mailDone(db.heroes[ps.hero], ps.req); dirty = true; throw new Error('Brief verschickt, die Zahlung ist aber noch nicht bestätigt (Tx ' + r.hash.slice(0, 10) + '…).'); }
     if (!r.ok) throw new Error('Die Zahlung ist noch nicht bestätigt (Tx ' + r.hash.slice(0, 10) + '…). Prüfe später deine Wallet.');
     const fee = (s.fee.amount || []).filter(x => x.denom === DENOM).reduce((t, x) => t + BigInt(x.amount), 0n);
     const hero = db.heroes[ps.hero];
     if (hero) hist(hero, { k: 'buy', label: ps.req.label, total: (BigInt(d.msgs[0].value.amount[0].amount) + fee).toString(), tx: r.hash });
     const p = engine.P.get(addr);
     if (p && p.acc === hero) engine.grant(p, ps.req);
+    else if (hero && ps.req.kind === 'mail') engine.mailDone(hero, ps.req);
     else if (hero && ps.req.kind === 'buy') hero.inv[ps.req.i] = (hero.inv[ps.req.i] || 0) + 1;
     dirty = true; save();
     c.send({ t: 'buy_res', ok: true, label: ps.req.label, tx: r.hash });
-  } catch (e) { c.send({ t: 'buy_res', ok: false, err: String(e.message || e).slice(0, 160) }); console.error('Kauf', addr, e.message); }
+  } catch (e) { if (!sent) back(); c.send({ t: 'buy_res', ok: false, err: String(e.message || e).slice(0, 160) }); console.error('Kauf', addr, e.message); }
   pushBal(addr);
 }
 async function walletInfo(c) {
@@ -373,7 +385,7 @@ class Conn {
   }
   closed() {
     if (!this.open) return; this.open = false; conns.delete(this);
-    if (this.id && byId.get(this.id) === this) { byId.delete(this.id); engine.leave(this.id); pendingSign.delete(this.id); payLoot(this.id); save(); }
+    if (this.id && byId.get(this.id) === this) { byId.delete(this.id); engine.leave(this.id); dropSign(this.id); payLoot(this.id); save(); }
   }
 }
 const conns = new Set(), byId = new Map();
@@ -391,7 +403,7 @@ function heroList(addr) {
 function sendHeroes(c, extra) { c.send({ t: 'heroes', list: heroList(c.addr), max: MAX_HEROES, ...extra }); }
 function switchHero(c) {
   const addr = c.id; if (!addr || addr.startsWith('g:')) return;
-  byId.delete(addr); engine.leave(addr); pendingSign.delete(addr); payLoot(addr); save();
+  byId.delete(addr); engine.leave(addr); dropSign(addr); payLoot(addr); save();
   c.id = null; sendHeroes(c);
 }
 function hello(c, m) {

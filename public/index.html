@@ -61,7 +61,7 @@ button:disabled{color:#7f86b8}
 .cnt{display:inline-flex;align-items:center;gap:calc(var(--u)*1)}
 .cnt b{display:inline-block;min-width:2.4em;text-align:center;font-weight:normal}
 .cnt button{min-width:calc(var(--u)*14);text-align:center;padding:calc(var(--u)*1) 0;border:calc(var(--u)*.5) solid #f2f4ff60}
-input{font:inherit;color:var(--ink);background:#0007;border:calc(var(--u)*.5) solid #f2f4ffa0;border-radius:calc(var(--u)*2);padding:calc(var(--u)*2) calc(var(--u)*3);width:100%;user-select:text;-webkit-user-select:text}
+input,textarea{font:inherit;color:var(--ink);background:#0007;border:calc(var(--u)*.5) solid #f2f4ffa0;border-radius:calc(var(--u)*2);padding:calc(var(--u)*2) calc(var(--u)*3);width:100%;user-select:text;-webkit-user-select:text}
 .hairs{display:flex;flex-wrap:wrap;justify-content:center;gap:calc(var(--u)*1.6);margin-top:calc(var(--u)*1.5)}
 .hairs button{width:calc(var(--u)*10.5);height:calc(var(--u)*10.5);min-width:0;padding:0;border-radius:50%;border:calc(var(--u)*.7) solid #0006}
 .hairs button.sel{border-color:var(--gold);box-shadow:0 0 0 calc(var(--u)*.7) #fff8}
@@ -584,6 +584,8 @@ function handle(m) {
     case 'dlg': showDlg(m.text); break;
     case 'toast': toast(m.text); break;
     case 'shop': openShop(m); break;
+    case 'post': postData = m; if (panelKind !== 'post') postView = 'box'; renderPost(); break;
+    case 'post_sent': postDraft = null; postView = 'box'; break;
     case 'inn': openInn(m); break;
     case 'battle': startBattle(m); break;
     case 'bturn': battleTurn(m); break;
@@ -881,6 +883,7 @@ function drawWorld(t) {
   const ents = [];
   // Händler & Bewohner
   M.rows.forEach((row, Y) => { for (let X = 0; X < row.length; X++) { const ch = row[X]; if (NPCPAL[ch]) ents.push({ y: Y, f: () => (NPCHD[ch] && NPCHD[ch].map === mapId && (drawNpcHd(ch, X * TS + ox, Y * TS + oy) || true)) || drawChar(NPCPAL[ch], 'd', 0, X * TS + ox, Y * TS + oy, null) }); } });
+  M.rows.forEach((row, Y) => { for (let X = 0; X < row.length; X++) if (row[X] === 'P') ents.push({ y: Y, f: () => drawMailbox(X * TS + ox + 8, Y * TS + oy + 15) }); });
   const RO = mapId in ROOMS && roomImg(mapId);
   if (RO && RO.over && RO.over.ok) { const o = RO.over, sx = M.rows[0].length * TS / RO.w, sy = M.rows.length * TS / RO.h;
     ents.push({ y: o.row, f: () => { x.save(); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.drawImage(o.img, o.x * sx + ox, o.y * sy + oy, o.w * sx, o.h * sy); x.restore(); } }); }
@@ -902,6 +905,21 @@ function drawWorld(t) {
 // Händler als HD-Figuren (nur Anzeige): Winken beim Ansprechen, eigene Bewegung beim Kauf
 const NPCHD = { W: { k: 'schmied', map: 'smith', dy: 12, buy: 'hammer' }, S: { k: 'haendler', map: 'shop', dy: 27, buy: 'give', clip: true } };
 let npcAct = null;
+function drawMailbox(cx, by) {   // Briefkasten (gezeichnet): Holzpfosten, blauer Kasten mit Goldrand und rotem Fähnchen
+  x.save(); x.imageSmoothingEnabled = true;
+  x.fillStyle = '#0005'; x.beginPath(); x.ellipse(cx, by, 5, 1.6, 0, 0, 7); x.fill();
+  const g = x.createLinearGradient(cx - 1.5, 0, cx + 1.5, 0); g.addColorStop(0, '#6b4424'); g.addColorStop(1, '#3d2614');
+  x.fillStyle = g; x.fillRect(cx - 1.3, by - 11, 2.6, 11);
+  const bx = cx - 5.5, bt = by - 19, bw = 11, bh = 8.5;
+  x.beginPath(); x.moveTo(bx, bt + bh); x.lineTo(bx, bt + 3); x.quadraticCurveTo(bx, bt, bx + 3, bt); x.lineTo(bx + bw - 3, bt); x.quadraticCurveTo(bx + bw, bt, bx + bw, bt + 3); x.lineTo(bx + bw, bt + bh); x.closePath();
+  const gb = x.createLinearGradient(0, bt, 0, bt + bh); gb.addColorStop(0, '#4f7fe0'); gb.addColorStop(1, '#22418f');
+  x.fillStyle = gb; x.fill(); x.lineWidth = 0.8; x.strokeStyle = '#e8c15a'; x.stroke();
+  x.fillStyle = '#10204a'; x.fillRect(bx + 2.5, bt + 3.2, bw - 5, 1);
+  x.fillStyle = '#e8c15a'; x.beginPath(); x.arc(cx, bt + 6.3, 0.9, 0, 7); x.fill();
+  x.fillStyle = '#7a4a26'; x.fillRect(bx + bw - 0.2, bt + 1, 0.8, 6);
+  x.fillStyle = '#d23a32'; x.fillRect(bx + bw + 0.3, bt + 1, 2.6, 1.9);
+  x.restore();
+}
 function drawNpcHd(ch, X, Y) {   // false = noch nicht geladen
   const n = NPCHD[ch], s = HD[n.k]; hdLoad(n.k); if (!s.ok) return false;
   const now = performance.now(); let a = 'idle_d', i = Math.floor(now / 450);
@@ -954,7 +972,7 @@ function panel(title, html, foot, kind, data) {
 }
 function closePanel() { $('panel').classList.add('hidden'); panelKind = null; }
 function closeAllUi() { closePanel(); $('dlg').classList.add('hidden'); dlgQ = []; }
-function refreshPanel() { const k = panelKind; if (k === 'menu') openMenu(); else if (k === 'status') openStatus(); else if (k === 'items') openItems(); else if (k === 'players') openPlayers(); else if (k === 'shop') openShop(panelData); else if (k === 'trade') renderTrade(); else if (k === 'inn') openInn(panelData); }
+function refreshPanel() { const k = panelKind; if (k === 'menu') openMenu(); else if (k === 'status') openStatus(); else if (k === 'items') openItems(); else if (k === 'players') openPlayers(); else if (k === 'shop') openShop(panelData); else if (k === 'trade') renderTrade(); else if (k === 'inn') openInn(panelData); else if (k === 'post') renderPost(); }
 $('pbody').addEventListener('click', e => { const b = e.target.closest('button[data-a]'); if (b && !b.disabled) ACTIONS[b.dataset.a](b.dataset.v, b); });
 function showModal(text, btns) {
   const m = $('modal'); m.innerHTML = '<div>' + esc(text) + '</div><div class="btns"></div>';
@@ -971,6 +989,9 @@ const ACTIONS = {
   trade: v => { send({ t: 'trade_req', to: v }); closePanel(); },
   duel: v => { send({ t: 'duel_req', to: v }); closePanel(); },
   toff: (v, b) => { const [k, dlt] = v.split('|'); const o = trade.mine; const n = Math.max(0, Math.min(me.inv[k] || 0, (o.i[k] || 0) + (+dlt))); if (n) o.i[k] = n; else delete o.i[k]; sendOffer(); },
+  ptake: v => send({ t: 'mail_take', id: v }),
+  pread: v => { postView = 'read:' + v; send({ t: 'mail_read', id: v }); const l = postData && postData.box.find(x => x.id === v); if (l) l.read = true; renderPost(); },
+  pitem: v => { postKeep(); const [k, d] = v.split('|'), o = postDraft.items, n = Math.max(0, Math.min(me.inv[k] || 0, (o[k] || 0) + (+d))); if (n && !o[k] && Object.keys(o).length >= postData.max) return toast('Höchstens ' + postData.max + ' verschiedene Gegenstände.'); if (n) o[k] = n; else delete o[k]; renderPost(); },
   tgold: v => { const o = trade.mine; o.g = Math.max(0, Math.min(me.gold, o.g + (+v))); sendOffer(); },
 };
 $('bMenu').onclick = () => openMenu();
@@ -1069,6 +1090,7 @@ function openHelp() {
     <p>Moosgrotte: Hebel, Schlüssel und ein Steinblock auf einer Bodenplatte öffnen den Weg. Steckt der Block fest, verlasse die Grotte und komm zurück.</p>
     <p>Die Währung ist ${TOK()}: Monster lassen es fallen, Händler und Gasthaus wollen es haben. Mit verbundener Wallet bezahlst du direkt aus Keplr. Beute siehst du oben grün, sie wird beim nächsten Händler ausgezahlt.</p>
     <p>Händler, Schmied und Gasthaus findest du in den Häusern von Elmsfeld. Sprich sie über die Theke an.</p>
+    <p>Am Briefkasten vor dem Gasthaus schreibst du anderen Helden Briefe und legst bis zu drei Gegenstände bei.</p>
     <p>Wirst du besiegt, erwachst du im Gasthaus und verlierst ein Zehntel deiner noch nicht ausgezahlten Beute.</p>`, [['Zurück', openMenu]], 'help');
 }
 function openShop(m) {
@@ -1076,6 +1098,41 @@ function openShop(m) {
   const rows = m.items.map(k => { const it = S.ITEMS[k], eq = me.wpn === k || me.arm === k, pi = priceInfo(it.price); return `<div class="row"><span>${esc(it.n)}<br><span class="mini">${esc(it.d)}${eq ? ' · ausgerüstet' : ''}${me.inv[k] ? ' · im Beutel: ' + me.inv[k] : ''}${pi.detail ? '<br>' + pi.detail : ''}</span></span><button data-a="buy" data-v="${k}" ${pi.can ? '' : 'disabled'}>${pi.label}</button></div>`; }).join('');
   const head = walletMode() ? `<p class="mini">Preise in ${TOK()}. Du bezahlst direkt aus deiner Wallet und bestätigst in Keplr.<br>Kontostand: ${chainBal === null ? '…' : fmtB(chainBal)}${me.gold + lootSending > 0 ? ' · Beute wird gerade ausgezahlt: +' + fmtN(me.gold + lootSending) : ''}</p>` : `<p class="mini">Preise in ${TOK()} · Spielgeld: ${fmtN(me.gold)}</p>`;
   panel(m.name.toUpperCase(), head + rows + '<p class="mini">Gekaufte Ausrüstung legst du im Menü unter »Gegenstände« an.</p>', [['Fertig', closePanel]], 'shop', m);
+}
+// Post: Briefkasten vor dem Gasthaus
+let postData = null, postView = 'box', postDraft = null;
+const pdate = t => { const d = new Date(t); return d.getDate() + '.' + (d.getMonth() + 1) + '. ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+const itemList = o => Object.keys(o || {}).map(k => (S.ITEMS[k] ? S.ITEMS[k].n : k) + (o[k] > 1 ? ' ×' + o[k] : '')).join(', ');
+function postKeep() { if (postView === 'write' && $('pTo')) { postDraft.to = $('pTo').value; postDraft.subj = $('pSubj').value; postDraft.text = $('pText').value; } }
+function postWrite(to, subj) { postDraft = { to: to || '', subj: subj || '', text: '', items: {} }; postView = 'write'; renderPost(); }
+function renderPost() {
+  const D = postData; if (!D) return;
+  postKeep();
+  if (postView.startsWith('read:')) {
+    const l = D.box.find(x => x.id === postView.slice(5)); if (!l) { postView = 'box'; return renderPost(); }
+    const has = Object.keys(l.items).length, left = l.exp ? Math.max(0, Math.ceil((l.exp - Date.now()) / 864e5)) : null;
+    const body = `<p class="mini">Von <b style="color:var(--gold);font-weight:normal">${esc(l.from)}</b> · ${pdate(l.t)}</p><p>${esc(l.subj)}</p>`
+      + (l.text ? `<p style="white-space:pre-wrap">${esc(l.text)}</p>` : '')
+      + (has ? `<div class="row"><span>Beigelegt: ${esc(itemList(l.items))}${left !== null ? '<br><span class="mini">Noch ' + left + ' Tage abholbar, danach geht es zurück.</span>' : ''}</span><button data-a="ptake" data-v="${l.id}">Nehmen</button></div>` : '');
+    return panel('BRIEF', body, [['Antworten', () => postWrite(l.from === 'Post' ? '' : l.from, l.subj.startsWith('Re: ') ? l.subj : 'Re: ' + l.subj), l.from === 'Post'], ['Löschen', () => send({ t: 'mail_del', id: l.id }), has], ['Zurück', () => { postView = 'box'; renderPost(); }]], 'post');
+  }
+  if (postView === 'write') {
+    const P = postDraft, inv = Object.keys(me.inv).filter(k => S.ITEMS[k] && S.ITEMS[k].trade !== false && (me.inv[k] > 0 || P.items[k]));
+    const n = Object.keys(P.items).length;
+    const rows = inv.map(k => `<div class="row"><span>${esc(S.ITEMS[k].n)}<br><span class="mini">im Beutel: ${me.inv[k] || 0}</span></span><span><button data-a="pitem" data-v="${k}|-1" ${P.items[k] ? '' : 'disabled'}>−</button> ${P.items[k] || 0} <button data-a="pitem" data-v="${k}|1" ${(P.items[k] || 0) < (me.inv[k] || 0) ? '' : 'disabled'}>+</button></span></div>`).join('') || '<p class="mini">Keine Gegenstände zum Verschicken.</p>';
+    const porto = n ? `<p class="mini">Porto: ${fmtN(D.porto)} ${TOK()} + Netzwerkgebühr, du bestätigst in Keplr.</p>` : '<p class="mini">Briefe ohne Gegenstände sind gratis.</p>';
+    panel('BRIEF SCHREIBEN', `<input id="pTo" maxlength="24" autocomplete="off" placeholder="An (Name des Helden)">
+      <input id="pSubj" maxlength="${D.subj}" autocomplete="off" placeholder="Betreff" style="margin-top:calc(var(--u)*2)">
+      <textarea id="pText" maxlength="${D.text}" rows="4" placeholder="Deine Nachricht" style="margin-top:calc(var(--u)*2);resize:vertical"></textarea>
+      <p class="mini">Gegenstände beilegen (höchstens ${D.max} verschiedene, angelegte Ausrüstung zuerst wechseln):</p>${rows}${porto}`,
+      [['Senden', () => { postKeep(); if (!postDraft.to.trim()) return toast('Wem willst du schreiben?'); send({ t: 'mail_send', to: postDraft.to, subj: postDraft.subj, text: postDraft.text, items: postDraft.items }); }], ['Zurück', () => { postKeep(); postView = 'box'; renderPost(); }]], 'post');
+    $('pTo').value = P.to; $('pSubj').value = P.subj; $('pText').value = P.text;
+    return;
+  }
+  const rows = D.box.map(l => `<div class="row"><span>${l.read ? '' : '<b style="color:var(--gold);font-weight:normal">● </b>'}${esc(l.subj)}${Object.keys(l.items).length ? ' 📦' : ''}<br><span class="mini">${esc(l.from)} · ${pdate(l.t)}</span></span><button data-a="pread" data-v="${l.id}">Lesen</button></div>`).join('')
+    || '<p class="mini">Dein Briefkasten ist leer.</p>';
+  panel('BRIEFKASTEN', `<p class="mini">Schreibe anderen Helden einen Brief und lege bis zu ${D.max} Gegenstände bei. Nicht abgeholte Gegenstände gehen nach 30 Tagen zurück.</p>` + rows,
+    [['Brief schreiben', () => postWrite(postDraft && postDraft.to, '')], ['Schließen', closePanel]], 'post');
 }
 function openInn(m) {
   const pi = priceInfo(m.price);
