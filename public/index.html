@@ -436,7 +436,8 @@ function drawProp(p, ox, oy) {
 const ROOMS = { smith: { src: 'sprites/schmiede_innen.jpg', over: { src: 'sprites/schmiede_theke.png', x: 297, y: 265, w: 659, h: 130, row: 2.9 }, w: 1252, h: 1079 },
   shop: { src: 'sprites/laden_innen.jpg', over: { src: 'sprites/laden_theke.png', x: 335, y: 270, w: 662, h: 125, row: 2.9 }, w: 1327, h: 1096 },
   inn: { src: 'sprites/gasthaus_innen.jpg', over: { src: 'sprites/gasthaus_theke.png', x: 344, y: 298, w: 628, h: 142, row: 2.9 }, w: 1315, h: 1196 },
-  inn2: { src: 'sprites/gasthaus_flur.jpg', over: { src: 'sprites/gasthaus_pult.png', x: 1013, y: 456, w: 154, h: 194, row: 2.9 }, w: 1860, h: 846 } };
+  inn2: { src: 'sprites/gasthaus_flur.jpg', over: { src: 'sprites/gasthaus_pult.png', x: 1013, y: 456, w: 154, h: 194, row: 2.9 }, w: 1860, h: 846 },
+  room: { src: 'sprites/gasthaus_zimmer.jpg', w: 1536, h: 1024 } };
 function roomImg(m) {
   const r = ROOMS[m]; if (!r) return null;
   if (!r.img) { r.img = new Image(); r.img.onload = () => r.ok = true; r.img.src = r.src; if (r.over) { r.over.img = new Image(); r.over.img.onload = () => r.over.ok = true; r.over.img.src = r.over.src; } }
@@ -911,7 +912,7 @@ addEventListener('keyup', e => { if (KEYS[e.key] === held) held = null; });
 
 // ===================== Zeichnen =====================
 function drawWorld(t) {
-  if (!drawWorld.pre) { drawWorld.pre = 1; roomImg('smith'); roomImg('shop'); roomImg('inn'); roomImg('inn2'); hdLoad('schmied'); hdLoad('haendler'); hdLoad('wirtin'); }   // Schmiede-Bilder früh laden, damit beim Eintreten nichts Altes aufblitzt
+  if (!drawWorld.pre) { drawWorld.pre = 1; roomImg('smith'); roomImg('shop'); roomImg('inn'); roomImg('inn2'); roomImg('room'); hdLoad('schmied'); hdLoad('haendler'); hdLoad('wirtin'); }   // Schmiede-Bilder früh laden, damit beim Eintreten nichts Altes aufblitzt
   const M = S.MAPS[mapId], mw = M.rows[0].length * TS, mh = M.rows.length * TS;
   let rx = px, ry = py;
   if (tw) { const k = Math.min(1, (t - tw.t0) / tw.dur); rx = tw.fx + (px - tw.fx) * k; ry = tw.fy + (py - tw.fy) * k; if (k >= 1) tw = null; }

@@ -116,7 +116,7 @@ const INN2 = [   // Obergeschoss: Flur mit Zimmertüren (2, jede führt ins eige
 ];
 const ROOM = [   // Gästezimmer: Vorlage für jedes private Zimmer ('room#<Heldenname>'), Bett, Tisch, Schrank
   '#########',
-  '#bwwwwwk#',
+  '#b#####k#',
   '#bwwwwwk#',
   '#wwwtwww#',
   '#wwwwwww#',
