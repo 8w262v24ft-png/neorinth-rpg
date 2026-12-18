@@ -115,14 +115,15 @@ const SHOP = [
   '#kwwwwwwwk#',
   '#####1#####',
 ];
-const SMITH = [
+const SMITH = [   // passt zum Bild sprites/schmiede_innen.jpg (Essen links, Ambosse rechts, Theke, Regale)
   '###########',
+  '#oo#####aa#',
   '#oowwWwwaa#',
-  '#wwcccccww#',
-  '#wwwwwwwww#',
+  '#wcccccccw#',
+  '#kwwwwwwwk#',
   '#kwwwwwwwk#',
   '#wwwwwwwww#',
-  '#wwwwwwwww#',
+  '#kwwwwwwwk#',
   '#kwwwwwwwk#',
   '#####1#####',
 ];
@@ -206,7 +207,7 @@ S.MAPS = {
   town: {
     name: 'Elmsfeld', rows: TOWN, enc: null,
     exits: { '1': { m: 'over', x: 6, y: 23, d: 'd' }, '2': { m: 'inn', x: 5, y: 7, d: 'u' }, '3': { m: 'shop', x: 5, y: 7, d: 'u' },
-      '4': { m: 'smith', x: 5, y: 7, d: 'u' }, '5': { m: 'house', x: 5, y: 7, d: 'u' } },
+      '4': { m: 'smith', x: 5, y: 8, d: 'u' }, '5': { m: 'house', x: 5, y: 7, d: 'u' } },
     talk: {
       '4,11': 'Die Moosgrotte liegt im Nordosten. Man sagt, ein Hebel öffne ihre Tore.',
       '25,12': 'Andere Abenteurer handeln gern. Tippe im Menü auf »Spieler«, um zu handeln oder ein Duell zu fordern.',

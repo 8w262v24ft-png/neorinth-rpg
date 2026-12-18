@@ -400,7 +400,23 @@ function drawProp(p, ox, oy) {
   else x.drawImage(DORF.img, t[0], t[1], t[2], t[3], p.x + ox, p.y + oy, p.w, p.h);
   x.restore();
 }
+// Innenräume als ganzes Bild (statt Kacheln); over = Teil, der vor Figuren liegt (Theke)
+const ROOMS = { smith: { src: 'sprites/schmiede_innen.jpg', over: { src: 'sprites/schmiede_theke.png', x: 297, y: 265, w: 659, h: 130, row: 2.9 }, w: 1252, h: 1079 } };
+function roomImg(m) {
+  const r = ROOMS[m]; if (!r) return null;
+  if (!r.img) { r.img = new Image(); r.img.onload = () => r.ok = true; r.img.src = r.src; if (r.over) { r.over.img = new Image(); r.over.img.onload = () => r.over.ok = true; r.over.img.src = r.over.src; } }
+  return r.ok ? r : null;
+}
+let smithAct = null;   // Schmied-Animation: Winken beim Ansprechen, Hammer beim Kauf (nur Anzeige)
 function mapLayer(m, f) {
+  const RI = roomImg(m);
+  if (RI) {
+    const K = Math.min(6, SC), key = m + '|room|' + K;
+    if (mapCache[m] && mapCache[m].key === key) return mapCache[m].c;
+    const M = S.MAPS[m], w = M.rows[0].length * TS, h = M.rows.length * TS;
+    const c = mk(w * K, h * K, q => { q.imageSmoothingEnabled = true; q.imageSmoothingQuality = 'high'; q.drawImage(RI.img, 0, 0, w * K, h * K); });
+    c.K = K; mapCache[m] = { key, c }; return c;
+  }
   const K = dorfHD(m) ? Math.min(6, SC) : 1;            // HD-Kacheln: feiner auflösen
   const key = m + '|' + (f.lever ? 1 : 0) + (f.plate ? 1 : 0) + (f.door ? 1 : 0) + (f.boss ? 1 : 0) + '|' + Object.keys(f.chests || {}).length + '|' + K + (m === 'town' && !DORF.ok ? 'w' : '');
   if (mapCache[m] && mapCache[m].key === key) return mapCache[m].c;
@@ -428,10 +444,12 @@ const HD = {   // je Figur: Atlas, Höhe im Spiel (H, Spielpixel Kopf bis Fuss)
   krieger: { file: 'krieger', H: 26.3, m: {"h":199,"f":{"walk_d_0":[0,0,138,199,64.1,199.4],"walk_d_1":[140,0,131,199,62.9,199.4],"walk_d_2":[273,0,132,199,64.3,199.4],"walk_d_3":[407,0,131,199,62.6,199.4],"walk_u_0":[540,0,121,198,60.5,198.0],"walk_u_1":[663,0,122,197,60.8,197.3],"walk_u_2":[787,0,120,198,59.1,198.0],"walk_u_3":[909,0,120,197,59.7,197.3],"walk_r_0":[1031,0,109,198,60.5,198.0],"walk_r_1":[1142,0,115,197,61.4,197.3],"walk_r_2":[1259,0,113,198,59.0,198.0],"walk_r_3":[1374,0,116,197,58.0,197.3],"idle_d_0":[1492,0,136,199,64.4,198.7],"idle_d_1":[1630,0,135,199,63.1,198.7],"idle_d_2":[1767,0,136,199,63.8,198.7],"idle_d_3":[1905,0,135,199,63.1,198.7],"attack_0":[0,201,141,202,70.1,201.9],"attack_1":[143,201,198,198,111.5,198.5],"attack_2":[343,201,235,200,88.7,200.2],"attack_3":[580,201,257,190,88.7,190.0],"cast_0":[839,201,142,265,87.0,265.2],"cast_1":[983,201,161,198,71.4,231.4],"cast_2":[1146,201,148,198,73.9,231.4],"cast_3":[1296,201,148,265,81.9,265.2],"hit_0":[1446,201,142,264,89.5,264.4],"hit_1":[1590,201,203,183,127.1,183.3],"hit_2":[1795,201,171,184,87.8,184.1],"hit_3":[0,468,156,183,77.7,183.3],"death_0":[158,468,157,174,78.1,174.0],"death_1":[317,468,180,173,90.0,173.2],"death_2":[499,468,192,157,93.8,157.1],"death_3":[693,468,242,132,119.9,131.8],"fx_orb_0":[937,468,123,88,61.5,44.0],"fx_orb_1":[1062,468,157,116,78.5,58.0],"fx_orb_2":[1221,468,197,123,98.5,61.5],"fx_orb_3":[1420,468,210,143,105.0,71.5],"fx_circle_0":[1632,468,109,55,54.5,27.5],"fx_circle_1":[1743,468,157,80,78.5,40.0],"fx_circle_2":[0,653,189,118,94.5,59.0],"fx_circle_3":[191,653,185,86,92.5,43.0],"fx_burst_0":[378,653,88,79,44.0,39.5],"fx_burst_1":[468,653,147,119,73.5,59.5],"fx_burst_2":[617,653,198,159,99.0,79.5],"fx_burst_3":[817,653,175,131,87.5,65.5]},"a":{"idle_d":["idle_d_0","idle_d_1","idle_d_2","idle_d_3"],"idle_u":["walk_u_0"],"idle_r":["walk_r_0"],"walk_d":["walk_d_0","walk_d_1","walk_d_2","walk_d_3"],"walk_u":["walk_u_0","walk_u_1","walk_u_2","walk_u_3"],"walk_r":["walk_r_0","walk_r_1","walk_r_2","walk_r_3"],"attack":["attack_0","attack_1","attack_2","attack_3"],"cast":["cast_0","cast_1","cast_2","cast_3"],"hit":["hit_0","hit_1","hit_2","hit_3"],"death":["death_0","death_1","death_2","death_3"],"front":["idle_d_0"],"fx_orb":["fx_orb_0","fx_orb_1","fx_orb_2","fx_orb_3"],"fx_circle":["fx_circle_0","fx_circle_1","fx_circle_2","fx_circle_3"],"fx_burst":["fx_burst_0","fx_burst_1","fx_burst_2","fx_burst_3"],"fx_slash":["fx_orb_0","fx_orb_1","fx_orb_2","fx_orb_3"]}} },
   priester: { file: 'priester', H: 21.4, m: {"h":197,"f":{"walk_d_0":[0,0,112,194,67.8,193.5],"walk_d_1":[114,0,113,191,66.4,193.5],"walk_d_2":[229,0,117,194,66.7,193.5],"walk_d_3":[348,0,110,194,65.7,193.5],"walk_u_0":[460,0,115,196,46.1,196.3],"walk_u_1":[577,0,117,197,48.9,197.0],"walk_u_2":[696,0,117,196,51.0,196.3],"walk_u_3":[815,0,112,197,45.4,197.0],"walk_r_0":[929,0,117,195,59.4,194.9],"walk_r_1":[1048,0,112,194,53.8,193.5],"walk_r_2":[1162,0,109,194,49.6,193.5],"walk_r_3":[1273,0,110,193,51.0,192.8],"idle_d_0":[1385,0,112,197,66.4,197.0],"idle_d_1":[1499,0,111,197,65.7,197.0],"idle_d_2":[1612,0,111,197,66.4,197.0],"idle_d_3":[1725,0,111,197,65.7,197.0],"attack_0":[1838,0,126,195,72.9,194.7],"attack_1":[0,199,173,175,58.2,174.5],"attack_2":[175,199,189,163,56.6,162.9],"attack_3":[366,199,99,196,59.7,196.2],"cast_0":[467,199,96,197,61.3,197.0],"cast_1":[565,199,95,197,50.4,197.0],"cast_2":[662,199,128,198,55.1,197.8],"cast_3":[792,199,98,199,79.1,198.6],"hit_0":[892,199,149,190,94.6,190.0],"hit_1":[1043,199,110,198,55.8,197.8],"hit_2":[1155,199,104,198,60.5,197.8],"hit_3":[1261,199,101,198,60.5,197.8],"death_0":[1364,199,109,190,59.7,190.0],"death_1":[1475,199,119,185,71.4,184.6],"death_2":[1596,199,138,154,91.1,153.6],"death_3":[1736,199,204,72,78.3,72.1],"fx_orb_0":[1942,199,63,67,31.5,33.5],"fx_orb_1":[0,400,113,92,56.5,46.0],"fx_orb_2":[115,400,173,99,86.5,49.5],"fx_orb_3":[290,400,194,104,97.0,52.0],"fx_circle_0":[486,400,136,83,68.0,41.5],"fx_circle_1":[624,400,164,120,82.0,60.0],"fx_circle_2":[790,400,187,154,93.5,77.0],"fx_circle_3":[979,400,207,179,103.5,89.5],"fx_burst_0":[1188,400,80,81,40.0,40.5],"fx_burst_1":[1270,400,155,132,77.5,66.0],"fx_burst_2":[1427,400,208,176,104.0,88.0],"fx_burst_3":[1637,400,169,116,84.5,58.0]},"a":{"idle_d":["idle_d_0","idle_d_1","idle_d_2","idle_d_3"],"idle_u":["walk_u_0"],"idle_r":["walk_r_0"],"walk_d":["walk_d_0","walk_d_1","walk_d_2","walk_d_3"],"walk_u":["walk_u_0","walk_u_1","walk_u_2","walk_u_3"],"walk_r":["walk_r_0","walk_r_1","walk_r_2","walk_r_3"],"attack":["attack_0","attack_1","attack_2","attack_3"],"cast":["cast_0","cast_1","cast_2","cast_3"],"hit":["hit_0","hit_1","hit_2","hit_3"],"death":["death_0","death_1","death_2","death_3"],"front":["idle_d_0"],"fx_orb":["fx_orb_0","fx_orb_1","fx_orb_2","fx_orb_3"],"fx_circle":["fx_circle_0","fx_circle_1","fx_circle_2","fx_circle_3"],"fx_burst":["fx_burst_0","fx_burst_1","fx_burst_2","fx_burst_3"]}} },
   priesterin: { file: 'priesterin', H: 22.6, m: {"h":197,"f":{"walk_d_0":[0,0,112,194,64.6,195.3],"walk_d_1":[114,0,113,197,64.0,196.7],"walk_d_2":[229,0,112,196,62.6,196.0],"walk_d_3":[343,0,113,193,67.4,194.6],"walk_u_0":[458,0,107,199,38.8,198.7],"walk_u_1":[567,0,108,196,38.8,197.3],"walk_u_2":[677,0,108,196,39.5,197.3],"walk_u_3":[787,0,109,199,49.0,198.7],"walk_r_0":[898,0,106,193,53.1,193.9],"walk_r_1":[1006,0,109,195,49.0,194.6],"walk_r_2":[1117,0,108,194,55.1,193.9],"walk_r_3":[1227,0,105,194,53.8,193.9],"idle_d_0":[1334,0,112,197,66.7,197.3],"idle_d_1":[1448,0,113,197,66.0,197.3],"idle_d_2":[1563,0,112,197,63.3,197.3],"idle_d_3":[1677,0,111,197,63.3,196.7],"attack_0":[1790,0,125,199,67.3,198.6],"attack_1":[0,201,171,183,64.0,183.2],"attack_2":[173,201,195,182,66.5,181.6],"attack_3":[370,201,114,199,64.0,198.6],"cast_0":[486,201,122,212,67.3,212.4],"cast_1":[610,201,122,217,62.4,217.3],"cast_2":[734,201,139,213,64.0,213.2],"cast_3":[875,201,109,204,60.8,204.3],"hit_0":[986,201,153,195,90.0,195.4],"hit_1":[1141,201,110,195,61.6,195.4],"hit_2":[1253,201,106,195,58.4,195.4],"hit_3":[1361,201,109,197,61.6,197.0],"death_0":[1472,201,113,188,64.9,188.1],"death_1":[1587,201,139,179,81.1,179.2],"death_2":[1728,201,156,173,88.4,173.5],"death_3":[0,420,216,80,78.6,80.3],"fx_orb_0":[218,420,63,67,31.5,33.5],"fx_orb_1":[283,420,113,92,56.5,46.0],"fx_orb_2":[398,420,173,99,86.5,49.5],"fx_orb_3":[573,420,194,104,97.0,52.0],"fx_circle_0":[769,420,136,83,68.0,41.5],"fx_circle_1":[907,420,164,120,82.0,60.0],"fx_circle_2":[1073,420,187,154,93.5,77.0],"fx_circle_3":[1262,420,207,179,103.5,89.5],"fx_burst_0":[1471,420,80,81,40.0,40.5],"fx_burst_1":[1553,420,155,132,77.5,66.0],"fx_burst_2":[1710,420,208,176,104.0,88.0],"fx_burst_3":[0,601,169,116,84.5,58.0]},"a":{"idle_d":["idle_d_0","idle_d_1","idle_d_2","idle_d_3"],"idle_u":["walk_u_0"],"idle_r":["walk_r_0"],"walk_d":["walk_d_0","walk_d_1","walk_d_2","walk_d_3"],"walk_u":["walk_u_0","walk_u_1","walk_u_2","walk_u_3"],"walk_r":["walk_r_0","walk_r_1","walk_r_2","walk_r_3"],"attack":["attack_0","attack_1","attack_2","attack_3"],"cast":["cast_0","cast_1","cast_2","cast_3"],"hit":["hit_0","hit_1","hit_2","hit_3"],"death":["death_0","death_1","death_2","death_3"],"front":["idle_d_0"],"fx_orb":["fx_orb_0","fx_orb_1","fx_orb_2","fx_orb_3"],"fx_circle":["fx_circle_0","fx_circle_1","fx_circle_2","fx_circle_3"],"fx_burst":["fx_burst_0","fx_burst_1","fx_burst_2","fx_burst_3"]}} },
+  schmied: { file: 'schmied', H: 22.1, nomask: true, m: {"h":196,"f":{"r0_0":[0,0,95,196,56.9,196.3],"r0_1":[97,0,96,198,56.9,197.7],"r0_2":[195,0,95,196,56.9,195.7],"r0_3":[292,0,96,196,56.9,196.3],"r1_0":[390,0,96,197,56.9,197.0],"r1_1":[488,0,118,198,56.3,198.3],"r1_2":[608,0,108,198,53.0,198.3],"r1_3":[718,0,98,197,56.9,197.0],"r2_0":[818,0,95,196,56.9,196.3],"r2_1":[915,0,86,197,52.4,197.0],"r2_2":[1003,0,111,191,66.8,191.1],"r2_3":[1116,0,96,197,56.9,197.0],"r3_0":[1214,0,95,197,56.9,197.0],"r3_1":[1311,0,96,198,56.9,198.3],"r3_2":[1409,0,95,196,56.9,195.7],"r3_3":[1506,0,95,197,56.9,197.0]},"a":{"idle_d":["r0_0","r0_1","r0_0","r0_3","r3_0","r0_2","r3_1","r3_3"],"talk":["r1_0","r1_2","r1_2","r1_2","r1_1","r1_1","r1_1","r1_3"],"hammer":["r2_0","r2_1","r2_1","r2_1","r2_0","r2_3"]}} },
 };
 function hdLoad(k) {   // Bild und Haarmaske erst laden, wenn die Figur gebraucht wird
   const s = HD[k]; if (s.img) return; s.img = new Image(); s.img.onload = () => s.ok = true;
   s.img.src = (window.HD_INLINE && HD_INLINE[k]) || '/sprites/' + s.file + '.png';
+  if (s.nomask) return;   // Händler: keine Haarfarbe
   s.mask = new Image(); s.mask.onload = () => s.mok = true;
   s.mask.src = (window.HD_INLINE && HD_INLINE[k + '_haar']) || '/sprites/' + s.file + '_haar.png';
 }
@@ -860,7 +878,10 @@ function drawWorld(t) {
   for (let Y = y0; Y < y0 + Math.ceil(H / TS) + 2; Y++) for (let X = x0; X < x0 + Math.ceil(W / TS) + 2; X++) if (S.tile(mapId, X, Y) === '~' && mapId !== 'town') { const p = (t / 600 + hash(X, Y, 9) * 6) % 6; if (p < 1) { x.fillStyle = '#ffffffa0'; x.fillRect(X * TS + ox + 3 + p * 6, Y * TS + oy + 6 + hash(X, Y, 2) * 6, 3, 1); } }
   const ents = [];
   // Händler & Bewohner
-  M.rows.forEach((row, Y) => { for (let X = 0; X < row.length; X++) { const ch = row[X]; if (NPCPAL[ch]) ents.push({ y: Y, f: () => drawChar(NPCPAL[ch], 'd', 0, X * TS + ox, Y * TS + oy, null) }); } });
+  M.rows.forEach((row, Y) => { for (let X = 0; X < row.length; X++) { const ch = row[X]; if (NPCPAL[ch]) ents.push({ y: Y, f: () => (ch === 'W' && drawSmith(X * TS + ox, Y * TS + oy)) || drawChar(NPCPAL[ch], 'd', 0, X * TS + ox, Y * TS + oy, null) }); } });
+  const RO = mapId in ROOMS && roomImg(mapId);
+  if (RO && RO.over && RO.over.ok) { const o = RO.over, sx = M.rows[0].length * TS / RO.w, sy = M.rows.length * TS / RO.h;
+    ents.push({ y: o.row, f: () => { x.save(); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.drawImage(o.img, o.x * sx + ox, o.y * sy + oy, o.w * sx, o.h * sy); x.restore(); } }); }
   for (const p of dorfProps(mapId)) ents.push({ y: p.row, f: () => drawProp(p, ox, oy) });
   for (const b of buildings(mapId)) ents.push({ y: b.row + 0.6, f: () => { const im = bldImg(b.img); if (im) { x.save(); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.drawImage(im, b.x + ox, b.y + oy, b.w, b.h); x.restore(); } } });
   if (mapId === 'dun' && blk) ents.push({ y: blk[1], f: () => { const bx = blk[0] * TS + ox, by = blk[1] * TS + oy; x.fillStyle = '#5a5468'; x.fillRect(bx + 1, by + 1, 14, 15); x.fillStyle = '#7a7488'; x.fillRect(bx + 1, by + 1, 14, 4); x.fillStyle = '#3a3448'; x.fillRect(bx + 1, by + 13, 14, 3); x.fillStyle = '#9a94a8'; x.fillRect(bx + 3, by + 7, 4, 2); } });
@@ -875,6 +896,13 @@ function drawWorld(t) {
   ents.sort((a, b) => a.y - b.y).forEach(e => e.f());
   if (mark && t - mark.t < 600) { const a = 1 - (t - mark.t) / 600; x.strokeStyle = mark.ok ? `rgba(255,216,107,${a})` : `rgba(255,107,107,${a})`; x.lineWidth = 1; x.strokeRect(mark.x * TS + ox + 1.5, mark.y * TS + oy + 1.5, TS - 3, TS - 3); }
   if (joy && joy.on) { x.fillStyle = 'rgba(255,255,255,.12)'; x.beginPath(); x.arc(joy.ox, joy.oy, 16, 0, 7); x.fill(); const dx = joy.x - joy.ox, dy = joy.y - joy.oy, m = Math.hypot(dx, dy) || 1, k = Math.min(1, 14 / m); x.fillStyle = 'rgba(255,255,255,.35)'; x.beginPath(); x.arc(joy.ox + dx * k, joy.oy + dy * k, 7, 0, 7); x.fill(); }
+}
+function drawSmith(X, Y) {   // Schmied als HD-Figur; false = noch nicht geladen (alte Figur)
+  const s = HD.schmied; hdLoad('schmied'); if (!s.ok) return false;
+  const now = performance.now(); let a = 'idle_d', i = Math.floor(now / 450);
+  if (smithAct) { const d = smithAct.k === 'hammer' ? 170 : 380, n = s.m.a[smithAct.k].length, j = Math.floor((now - smithAct.t) / d); if (j < n) { a = smithAct.k; i = j; } else smithAct = null; }
+  hdDraw(x, s, a, i, X + 8, Y + 12, 1);   // etwas weiter hinten, damit er über der Theke gut sichtbar ist
+  return true;
 }
 function colorMe() { let h = 0; for (const c of String(myId)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h % 360; }
 function drawChar(pal, d, fr, X, Y, o) {
@@ -931,7 +959,7 @@ const ACTIONS = {
   switch: () => { closeAllUi(); send({ t: 'switch' }); },
   status: () => openStatus(), items: () => openItems(), players: () => openPlayers(), rank: () => send({ t: 'rank' }), wallet: () => online ? send({ t: 'wallet' }) : openWallet(null), help: () => openHelp(),
   use: v => send({ t: 'use', i: v }),
-  buy: v => send({ t: 'buy', i: v }),
+  buy: v => { if (mapId === 'smith') smithAct = { k: 'hammer', t: performance.now() }; send({ t: 'buy', i: v }); },
   trade: v => { send({ t: 'trade_req', to: v }); closePanel(); },
   duel: v => { send({ t: 'duel_req', to: v }); closePanel(); },
   toff: (v, b) => { const [k, dlt] = v.split('|'); const o = trade.mine; const n = Math.max(0, Math.min(me.inv[k] || 0, (o.i[k] || 0) + (+dlt))); if (n) o.i[k] = n; else delete o.i[k]; sendOffer(); },
@@ -1036,6 +1064,7 @@ function openHelp() {
     <p>Wirst du besiegt, erwachst du im Gasthaus und verlierst ein Zehntel deiner noch nicht ausgezahlten Beute.</p>`, [['Zurück', openMenu]], 'help');
 }
 function openShop(m) {
+  if (mapId === 'smith' && panelKind !== 'shop') smithAct = { k: 'talk', t: performance.now() };
   const rows = m.items.map(k => { const it = S.ITEMS[k], eq = me.wpn === k || me.arm === k, pi = priceInfo(it.price); return `<div class="row"><span>${esc(it.n)}<br><span class="mini">${esc(it.d)}${eq ? ' · ausgerüstet' : ''}${me.inv[k] ? ' · im Beutel: ' + me.inv[k] : ''}${pi.detail ? '<br>' + pi.detail : ''}</span></span><button data-a="buy" data-v="${k}" ${pi.can ? '' : 'disabled'}>${pi.label}</button></div>`; }).join('');
   const head = walletMode() ? `<p class="mini">Preise in ${TOK()}. Du bezahlst direkt aus deiner Wallet und bestätigst in Keplr.<br>Kontostand: ${chainBal === null ? '…' : fmtB(chainBal)}${me.gold + lootSending > 0 ? ' · Beute wird gerade ausgezahlt: +' + fmtN(me.gold + lootSending) : ''}</p>` : `<p class="mini">Preise in ${TOK()} · Spielgeld: ${fmtN(me.gold)}</p>`;
   panel(m.name.toUpperCase(), head + rows + '<p class="mini">Gekaufte Ausrüstung legst du im Menü unter »Gegenstände« an.</p>', [['Fertig', closePanel]], 'shop', m);
