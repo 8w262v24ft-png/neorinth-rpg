@@ -1193,7 +1193,7 @@ async function battleTurn(m) {
     if (e.a === 'txt') { setMsg(esc(e.m)); await wait(700); continue; }
     if (e.a === 'hit') {
       setMsg(esc(nm(e.s)) + ' greift an!' + (e.c ? ' <b style="color:var(--gold)">Volltreffer!</b>' : ''));
-      if (e.s === 'p') { heroAct('attack', e.t); B.fx = { k: 'slash', t: e.t, t0: performance.now() }; await wait(250); hitEnemy(e.t, e.d); }
+      if (e.s === 'p') { heroAct('attack', e.t); const thr = me.cls === 'schurke' && myHd(); B.fx = { k: 'slash', t: e.t, t0: performance.now() + (thr ? 430 : 0) }; await wait(thr ? 460 : 250); hitEnemy(e.t, e.d); }
       else { if (B.en[e.s]) B.en[e.s].sh = performance.now(); await wait(200); hitMe(e.d); }
       await wait(550); continue;
     }
@@ -1219,18 +1219,22 @@ async function battleTurn(m) {
 }
 // ---- eigene Figur im Kampf (nur wenn ein HD-Sprite existiert) ----
 const HERO_DUR = { attack: 110, cast: 170, hit: 140, death: 260 };
+const DAGGER = new Image(); DAGGER.onload = () => DAGGER.ok = true; DAGGER.src = 'sprites/dolch.png';   // fliegender Dolch (Schurken)
 function myHd() { return me && hdFor(palFor({ cls: me.cls, sex: me.sex, hair: me.hair })); }
 function heroAnim(k) { if (B && myHd() && !(B.ha && B.ha.k === 'death')) B.ha = { k, t0: performance.now() }; }
 function heroFx(k, from, to, delay, dur) { if (B && myHd()) (B.hfx = B.hfx || []).push({ k, from, to, t0: performance.now() + (delay || 0), dur }); }
 function heroAct(kind, targets) {
   if (!B || !myHd() || !B.hp0) return;
   const [hx, hy] = B.hp0, head = [hx + 10, hy - 22];
-  if (kind === 'attack') {
+  if (kind === 'attack' && me.cls === 'schurke') {   // Schurken: Messerwurf, der Dolch fliegt zum Gegner
+    heroAnim('cast');
+    for (const t of [].concat(targets)) { const e = B.en[t]; if (e && e.cx !== undefined) { heroFx('dagger', [hx + 12, hy - 20], [e.cx, e.cy], 200, 240); heroFx('fx_slash', [e.cx, e.cy], null, 430, 520); heroFx('fx_burst', [e.cx, e.cy], null, 470, 380); } }
+  } else if (kind === 'attack') {
     heroAnim('attack');
     const sl = myHd().m.a.fx_slash;   // Figuren mit Hieb-Effekt (z. B. Schurke)
     for (const t of [].concat(targets)) { const e = B.en[t]; if (e && e.cx !== undefined) { if (sl) heroFx('fx_slash', [e.cx, e.cy], null, 150, sl.length > 4 ? 520 : 300); heroFx('fx_burst', [e.cx, e.cy], null, 260, myHd().m.a.fx_burst.length > 4 ? 640 : 380); } }
   } else {
-    heroAnim('cast'); heroFx('fx_circle', [hx, hy], null, 0, 900);
+    heroAnim(kind === 'spell' && me.cls === 'schurke' ? 'attack' : 'cast'); heroFx('fx_circle', [hx, hy], null, 0, 900);   // Schurken: Dolchstoss bei Fähigkeiten
     if (kind === 'spell') for (const t of [].concat(targets)) { const e = B.en[t]; if (e && e.cx !== undefined) { heroFx('fx_orb', head, [e.cx, e.cy], 250, 330); heroFx('fx_burst', [e.cx, e.cy], null, 560, myHd().m.a.fx_burst.length > 4 ? 700 : 420); } }
   }
 }
@@ -1255,6 +1259,7 @@ function drawHero(now) {
   for (const e of fxs) {
     if (now < e.t0 || e.k === 'fx_circle') continue;
     const p = (now - e.t0) / e.dur;
+    if (e.k === 'dagger') { if (DAGGER.ok) { const dx = e.to[0] - e.from[0], dy = e.to[1] - e.from[1], L = 16; x.save(); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.translate(e.from[0] + dx * p, e.from[1] + dy * p - Math.sin(p * Math.PI) * 6); x.rotate(Math.atan2(dy, dx)); x.drawImage(DAGGER, -L / 2, -L * DAGGER.height / DAGGER.width / 2, L, L * DAGGER.height / DAGGER.width); x.restore(); } continue; }
     if (e.k === 'fx_orb') hdDraw(x, hs, e.k, fxFrame(e), e.from[0] + (e.to[0] - e.from[0]) * p, e.from[1] + (e.to[1] - e.from[1]) * p, 0.8, e.to[0] < e.from[0], true);
     else hdDraw(x, hs, e.k, fxFrame(e), e.from[0], e.from[1], (hs.m.a[e.k] || []).length > 4 ? 2.1 : 1.0, false, true);   // neue 16er-Effekte grösser
   }
@@ -1322,6 +1327,7 @@ function drawBattle(t) {
   if (B.fx) {
     const k = (now - B.fx.t0) / 450, f = B.fx;
     if (k > 1) B.fx = null;
+    else if (k < 0) { }   // startet später (z. B. nach dem Messerwurf)
     else if (f.k === 'flashme') { x.fillStyle = `rgba(255,80,60,${0.35 * (1 - k)})`; x.fillRect(0, 0, W, H); }
     else for (const ti of [].concat(f.t)) {
       const e = B.en[ti]; if (!e || e.cx === undefined) continue;
