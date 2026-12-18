@@ -964,9 +964,11 @@ function drawCandle(cx, cy, t, glowOnly) {   // Kerze am Gästebuch: flackernde 
   x.fillStyle = `rgba(255,245,200,${fl})`; x.fillRect(cx - 0.4, cy - 1.4, 0.8, 1.2);
   x.restore();
 }
-function drawMailbox(cx, by) {   // Briefkasten (gezeichnet): Holzpfosten, blauer Kasten mit Goldrand und rotem Fähnchen
+const MAILBOX = new Image(); MAILBOX.src = 'sprites/briefkasten.png';
+function drawMailbox(cx, by) {   // Briefkasten: Bild vom Besitzer (blaues Dach, Hirsch-Wappen); solange es lädt, die gezeichnete Ersatzform
   x.save(); x.imageSmoothingEnabled = true;
   x.fillStyle = '#0005'; x.beginPath(); x.ellipse(cx, by, 5, 1.6, 0, 0, 7); x.fill();
+  if (MAILBOX.complete && MAILBOX.naturalWidth) { const h = 23, w = h * MAILBOX.naturalWidth / MAILBOX.naturalHeight; x.drawImage(MAILBOX, cx - w / 2, by - h + 0.5, w, h); return x.restore(); }
   const g = x.createLinearGradient(cx - 1.5, 0, cx + 1.5, 0); g.addColorStop(0, '#6b4424'); g.addColorStop(1, '#3d2614');
   x.fillStyle = g; x.fillRect(cx - 1.3, by - 11, 2.6, 11);
   const bx = cx - 5.5, bt = by - 19, bw = 11, bh = 8.5;
