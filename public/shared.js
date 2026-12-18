@@ -355,6 +355,7 @@ class Engine {
     if (p.battle) { p.battle = null; }
     this.freeRoom(p);
     p.in = false; this.P.delete(id);
+    if (/^room\d$/.test(p.map)) this.roomsChanged();
     this.bmap(p.map, { t: 'pl', id });
     this.dirty(p);
   }
@@ -418,6 +419,7 @@ class Engine {
     this.bmap(p.map, { t: 'pj', p: this.pub(p) }, p.id);
     if (!/^(inn|inn2|room\d)$/.test(p.map)) this.freeRoom(p);
     if (p.map === 'inn2') this.tx(p, this.roomMsg());
+    if (/^room\d$/.test(old) || /^room\d$/.test(p.map)) this.roomsChanged();   // Licht unter der Tür
     if (/^room\d$/.test(old) && p.room === +old.slice(4) && p.slept) this.tx(p, { t: 'toast', text: 'Das Zimmer bleibt deins, bis du das Gasthaus verlässt.' });
     this.dirty(p);
     this.ev('map', p);
@@ -463,7 +465,9 @@ class Engine {
     if (ch === 'X' && !f.boss) return this.startBattle(p, ['boss'], true);
   }
   // ---- Gasthaus: Zimmer mieten, schlafen, Besuch ----
-  roomMsg() { const occ = []; for (let i = 1; i <= S.ROOMS_N; i++) occ.push(!!(this.rooms && this.rooms[i])); return { t: 'rooms', occ }; }
+  roomMsg() { const occ = [], inside = [];
+    for (let i = 1; i <= S.ROOMS_N; i++) { occ.push(!!(this.rooms && this.rooms[i])); let n = 0; for (const q of this.P.values()) if (q.in && q.map === 'room' + i) n++; inside.push(n > 0); }
+    return { t: 'rooms', occ, inside }; }
   roomsChanged() { this.bmap('inn2', this.roomMsg()); }
   mayEnter(p, n) { const r = this.rooms && this.rooms[n]; return !!r && (r.owner === p.id || r.guests.has(p.id)); }
   freeRoom(p) {
@@ -479,7 +483,7 @@ class Engine {
   knock(p, n) {
     const r = this.rooms && this.rooms[n], say = text => this.tx(p, { t: 'dlg', text });
     if (!r) return say('Zimmer ' + n + ' ist frei. Bei der Wirtin unten kannst du ein Zimmer mieten.');
-    const o = this.P.get(r.owner); if (!o || !o.in) return say('Niemand öffnet.');
+    const o = this.P.get(r.owner); if (!o || !o.in || o.map !== 'room' + n) return say('Niemand öffnet. Der Gast ist gerade nicht in seinem Zimmer.');
     const now = this.now(); if (p.knockT && now - p.knockT < 8000) return;
     p.knockT = now; r.ask = r.ask || {}; r.ask[p.id] = now;
     say('Du klopfst an Zimmer ' + n + ' …');

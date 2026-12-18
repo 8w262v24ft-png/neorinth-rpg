@@ -597,7 +597,7 @@ function handle(m) {
     case 'init': myId = m.id; me = m.me; enterMap(m.m, m.x, m.y, m.d, m.blk, m.players); startWorld(); break;
     case 'map': enterMap(m.m, m.x, m.y, m.d, m.blk, m.players); waitMap = false; break;
     case 'pos': px = m.x; py = m.y; pd = m.d; blk = m.blk; tw = null; route = []; waitMap = false; break;
-    case 'rooms': roomOcc = m.occ; break;
+    case 'rooms': roomOcc = m.occ; roomIn = m.inside || []; break;
     case 'room': myRoom = m.n; break;
     case 'sleep': sleepFx = performance.now(); break;
     case 'knock': showKnock(m); break;
@@ -788,7 +788,7 @@ function tryStep(d) {
 }
 // ---- Laufen per Antippen (Wegsuche) und per Ziehen (Joystick) ----
 let route = [], mark = null, cam = { ox: 0, oy: 0 }, joy = null, hintShown = false;
-let roomOcc = [], myRoom = 0, sleepFx = 0;   // Gasthaus: belegte Zimmer, eigenes Zimmer, Schlaf-Abblende
+let roomOcc = [], roomIn = [], myRoom = 0, sleepFx = 0;   // Gasthaus: belegte Zimmer, eigenes Zimmer, Schlaf-Abblende
 const ACT_TILES = new Set('ISWNQCLDXghcPb'.split(''));   // Antippen läuft hin und spricht an (P = Briefkasten)
 function findPath(tx, ty) {
   const M = S.MAPS[mapId], f = me.flags;
@@ -911,7 +911,7 @@ function drawWorld(t) {
   const ents = [];
   // Händler & Bewohner
   M.rows.forEach((row, Y) => { for (let X = 0; X < row.length; X++) { const ch = row[X]; if (NPCPAL[ch]) ents.push({ y: Y, f: () => (NPCHD[ch] && NPCHD[ch].map === mapId && (drawNpcHd(ch, X * TS + ox, Y * TS + oy) || true)) || drawChar(NPCPAL[ch], 'd', 0, X * TS + ox, Y * TS + oy, null) }); } });
-  if (mapId === 'inn2') M.rows.forEach((row, Y) => { for (let X = 0; X < row.length; X++) if ('2345'.includes(row[X])) { const n = +row[X] - 1; ents.push({ y: Y - 0.5, f: () => drawRoomSign(X * TS + ox, Y * TS + oy, n, roomOcc[n - 1], myRoom === n) }); } });
+  if (mapId === 'inn2') M.rows.forEach((row, Y) => { for (let X = 0; X < row.length; X++) if ('2345'.includes(row[X])) { const n = +row[X] - 1; ents.push({ y: Y - 0.5, f: () => drawRoomSign(X * TS + ox, Y * TS + oy, n, roomOcc[n - 1], myRoom === n, roomIn[n - 1]) }); } });
   M.rows.forEach((row, Y) => { for (let X = 0; X < row.length; X++) if (row[X] === 'P') ents.push({ y: Y, f: () => drawMailbox(X * TS + ox + 8, Y * TS + oy + 15) }); });
   const RO = mapId in ROOMS && roomImg(mapId);
   if (RO && RO.over && RO.over.ok) { const o = RO.over, sx = M.rows[0].length * TS / RO.w, sy = M.rows.length * TS / RO.h;
@@ -935,8 +935,17 @@ function drawWorld(t) {
 // Händler als HD-Figuren (nur Anzeige): Winken beim Ansprechen, eigene Bewegung beim Kauf
 const NPCHD = { W: { k: 'schmied', map: 'smith', dy: 12, buy: 'hammer' }, S: { k: 'haendler', map: 'shop', dy: 12, buy: 'give' }, I: { k: 'wirtin', map: 'inn', dy: 27, buy: 'give', clip: true } };
 let npcAct = null;
-function drawRoomSign(X, Y, n, occ, mine) {   // Schild über der Zimmertür: Nummer, grün = frei, rot = belegt, gold = deins
-  x.save(); x.fillStyle = '#3a2414'; x.fillRect(X + 3, Y - 1, 10, 5);
+function drawRoomSign(X, Y, n, occ, mine, lit) {   // Schild über der Zimmertür: Nummer, grün = frei, rot = belegt, gold = deins; Licht unter der Tür = jemand ist drin
+  x.save();
+  if (lit) {
+    const fl = 0.85 + Math.sin(performance.now() / 260 + n) * 0.08;
+    const g = x.createLinearGradient(0, Y + 15, 0, Y + 24); g.addColorStop(0, `rgba(255,220,120,${fl})`); g.addColorStop(0.4, `rgba(255,200,100,${0.5 * fl})`); g.addColorStop(1, 'rgba(255,190,90,0)');
+    x.globalCompositeOperation = 'lighter';
+    x.fillStyle = g; x.beginPath(); x.moveTo(X + 4, Y + 15); x.lineTo(X + 12, Y + 15); x.lineTo(X + 15.5, Y + 24); x.lineTo(X + 0.5, Y + 24); x.closePath(); x.fill();
+    x.globalCompositeOperation = 'source-over';
+    x.fillStyle = `rgba(255,244,200,${fl})`; x.fillRect(X + 4, Y + 14.6, 8, 1.2);
+    x.fillStyle = `rgba(255,230,150,${0.35 * fl})`; x.fillRect(X + 4, Y + 3, 8, 12);   // Tür leicht erhellt
+  } x.fillStyle = '#3a2414'; x.fillRect(X + 3, Y - 1, 10, 5);
   x.fillStyle = mine ? '#ffd86b' : occ ? '#d23a32' : '#4caf50'; x.fillRect(X + 4, Y, 8, 3);
   x.fillStyle = mine ? '#3a2414' : '#fff'; x.font = 'bold 3px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(String(n), X + 8, Y + 1.7);
   x.restore();
