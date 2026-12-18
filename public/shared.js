@@ -300,7 +300,7 @@ class Engine {
   me(p) {
     const a = p.acc, s = S.stats(a);
     return { name: a.name, cls: a.cls, sex: a.sex, hair: a.hair, spells: Object.keys(S.SPELLS).filter(k => S.knows(a, k)), lv: a.lv, xp: a.xp, need: S.xpNeed(a.lv), hp: a.hp, mp: a.mp, ip: a.ip || 0, ...s,
-      gold: a.gold, inv: a.inv, wpn: a.wpn, arm: a.arm, flags: a.flags, pvp: a.pvp, guest: !!a.guest };
+      gold: a.gold, inv: a.inv, wpn: a.wpn, arm: a.arm, flags: a.flags, pvp: a.pvp, guest: !!a.guest, mail: (a.mail || []).filter(l => !l.read).length };
   }
   others(p) { const r = []; for (const q of this.P.values()) if (q.in && q.map === p.map && q.id !== p.id) r.push(this.pub(q)); return r; }
   pbusy(p) { this.bmap(p.map, { t: 'pb', id: p.id, busy: this.busy(p) }, p.id); }
@@ -759,7 +759,7 @@ class Engine {
   deliver(to, letter) {
     to.mail = to.mail || []; to.mail.push(letter); this.ev('mail', { acc: to });
     const q = this.online(to);
-    if (q) { this.tx(q, { t: 'toast', text: 'Neue Post von ' + letter.from + '!' }); if (q.ui === 'post') this.postBox(q); }
+    if (q) { this.tx(q, { t: 'toast', text: 'Neue Post von ' + letter.from + '!' }); this.tx(q, { t: 'me', me: this.me(q) }); if (q.ui === 'post') this.postBox(q); }
   }
   refund(acc, req) {   // reservierte Gegenstände zurück (Zahlung abgebrochen oder fehlgeschlagen)
     if (!acc || !req || req.kind !== 'mail') return;
@@ -797,7 +797,7 @@ class Engine {
     this.mailDone(a, req);
   }
   letter(p, id) { return (p.acc.mail || []).find(l => l.id === id); }
-  on_mail_read(p, m) { const l = p.ui === 'post' && this.letter(p, m.id); if (l && !l.read) { l.read = 1; this.dirty(p); } }
+  on_mail_read(p, m) { const l = p.ui === 'post' && this.letter(p, m.id); if (l && !l.read) { l.read = 1; this.dirty(p); this.tx(p, { t: 'me', me: this.me(p) }); } }
   on_mail_take(p, m) {
     const l = p.ui === 'post' && !this.busy(p) && this.letter(p, m.id); if (!l) return;
     let got = 0; for (const k in (l.items || {})) { if (!S.ITEMS[k]) continue; p.acc.inv[k] = (p.acc.inv[k] || 0) + l.items[k]; got++; }
