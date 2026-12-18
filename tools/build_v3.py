@@ -8,8 +8,8 @@ def magenta(rgb):
   ex = (r + b) / 2 - gg
   hue_ok = np.clip(1 - np.maximum(0, np.abs(h - 152) - 14) / 8, 0, 1)
   return np.clip((ex - 18) / 30, 0, 1) * np.clip((s - 50) / 40, 0, 1) * hue_ok
-D = sys.argv[1]; OUT = sys.argv[2]; TARGET = 197
-old = json.load(open(f'{D}/old_meta.json')); OA = Image.open(f'{D}/old_magierin.png').convert('RGBA')
+D = sys.argv[1]; OUT = sys.argv[2]; N = sys.argv[3] if len(sys.argv) > 3 else 'magierin'; TARGET = 197
+old = json.load(open(f'{D}/old_meta.json')); OA = Image.open(f'{D}/old_{N}.png').convert('RGBA')
 def feet_x(c, y_bot):   # Körpermitte (Rumpf, ohne Haar und Stab) als Fusspunkt: ruhig beim Laufen
   m = c[..., 3] > 128; x0, y0, x1, y1 = g['bbox'](c); hgt = y1 - y0
   full = m[y0:y1].mean(0) > 0.72                       # Spalten fast über die ganze Höhe = Stab (wenn schmal)
@@ -54,5 +54,5 @@ A = Image.new('RGBA', (WMAX, y + rowh), (0, 0, 0, 0)); Mi = Image.new('L', A.siz
 for k, (im, ax, ay, mm) in frames.items():
   A.paste(im, tuple(meta[k][:2]))
   if mm is not None: Mi.paste(mm, tuple(meta[k][:2]))
-Mi.save(f'{OUT}/magierin_haar_raw.png'); A.save(f'{OUT}/magierin_full.png')
-json.dump({'h': meta['idle_d_0'][3], 'f': meta, 'a': old['a']}, open(f'{OUT}/magierin.json', 'w'), separators=(',', ':'))
+Mi.save(f'{OUT}/{N}_haar_raw.png'); A.save(f'{OUT}/{N}_full.png')
+json.dump({'h': meta['idle_d_0'][3], 'f': meta, 'a': old['a']}, open(f'{OUT}/{N}.json', 'w'), separators=(',', ':'))

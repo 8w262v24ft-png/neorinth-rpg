@@ -1,10 +1,10 @@
 import json, numpy as np, cv2, sys
 from PIL import Image
 from scipy import ndimage
-D = sys.argv[1]
-meta = json.load(open(f'{D}/magierin.json'))
-A = np.array(Image.open(f'{D}/magierin_full.png')).astype(float)
-R = np.array(Image.open(f'{D}/magierin_haar_raw.png')).astype(float) / 255
+D = sys.argv[1]; N = sys.argv[2] if len(sys.argv) > 2 else 'magierin'
+meta = json.load(open(f'{D}/{N}.json'))
+A = np.array(Image.open(f'{D}/{N}_full.png')).astype(float)
+R = np.array(Image.open(f'{D}/{N}_haar_raw.png')).astype(float) / 255
 out = np.zeros_like(R)
 for k, (x, y, w, h, ax, ay) in meta['f'].items():
   if k.startswith('fx'): continue
@@ -20,4 +20,4 @@ for k, (x, y, w, h, ax, ay) in meta['f'].items():
   allowed = ndimage.binary_dilation(keep, iterations=2)
   m = r * allowed
   out[y:y+h, x:x+w] = m
-Image.fromarray((out * 255).astype(np.uint8)).save(f'{D}/magierin_haar.png')
+Image.fromarray((out * 255).astype(np.uint8)).save(f'{D}/{N}_haar.png')
