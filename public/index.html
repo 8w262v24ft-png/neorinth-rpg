@@ -435,7 +435,8 @@ function drawProp(p, ox, oy) {
 // Innenräume als ganzes Bild (statt Kacheln); over = Teil, der vor Figuren liegt (Theke)
 const ROOMS = { smith: { src: 'sprites/schmiede_innen.jpg', over: { src: 'sprites/schmiede_theke.png', x: 297, y: 265, w: 659, h: 130, row: 2.9 }, w: 1252, h: 1079 },
   shop: { src: 'sprites/laden_innen.jpg', over: { src: 'sprites/laden_theke.png', x: 335, y: 270, w: 662, h: 125, row: 2.9 }, w: 1327, h: 1096 },
-  inn: { src: 'sprites/gasthaus_innen.jpg', over: { src: 'sprites/gasthaus_theke.png', x: 344, y: 298, w: 628, h: 142, row: 2.9 }, w: 1315, h: 1196 } };
+  inn: { src: 'sprites/gasthaus_innen.jpg', over: { src: 'sprites/gasthaus_theke.png', x: 344, y: 298, w: 628, h: 142, row: 2.9 }, w: 1315, h: 1196 },
+  inn2: { src: 'sprites/gasthaus_flur.jpg', over: { src: 'sprites/gasthaus_pult.png', x: 1013, y: 456, w: 154, h: 194, row: 2.9 }, w: 1860, h: 846 } };
 function roomImg(m) {
   const r = ROOMS[m]; if (!r) return null;
   if (!r.img) { r.img = new Image(); r.img.onload = () => r.ok = true; r.img.src = r.src; if (r.over) { r.over.img = new Image(); r.over.img.onload = () => r.over.ok = true; r.over.img.src = r.over.src; } }
@@ -910,7 +911,7 @@ addEventListener('keyup', e => { if (KEYS[e.key] === held) held = null; });
 
 // ===================== Zeichnen =====================
 function drawWorld(t) {
-  if (!drawWorld.pre) { drawWorld.pre = 1; roomImg('smith'); roomImg('shop'); roomImg('inn'); hdLoad('schmied'); hdLoad('haendler'); hdLoad('wirtin'); }   // Schmiede-Bilder früh laden, damit beim Eintreten nichts Altes aufblitzt
+  if (!drawWorld.pre) { drawWorld.pre = 1; roomImg('smith'); roomImg('shop'); roomImg('inn'); roomImg('inn2'); hdLoad('schmied'); hdLoad('haendler'); hdLoad('wirtin'); }   // Schmiede-Bilder früh laden, damit beim Eintreten nichts Altes aufblitzt
   const M = S.MAPS[mapId], mw = M.rows[0].length * TS, mh = M.rows.length * TS;
   let rx = px, ry = py;
   if (tw) { const k = Math.min(1, (t - tw.t0) / tw.dur); rx = tw.fx + (px - tw.fx) * k; ry = tw.fy + (py - tw.fy) * k; if (k >= 1) tw = null; }
@@ -928,7 +929,7 @@ function drawWorld(t) {
   const ents = [];
   // Händler & Bewohner
   M.rows.forEach((row, Y) => { for (let X = 0; X < row.length; X++) { const ch = row[X]; if (NPCPAL[ch]) ents.push({ y: Y, f: () => (NPCHD[ch] && NPCHD[ch].map === mapId && (drawNpcHd(ch, X * TS + ox, Y * TS + oy) || true)) || drawChar(NPCPAL[ch], 'd', 0, X * TS + ox, Y * TS + oy, null) }); } });
-  if (mapId === 'inn2') M.rows.forEach((row, Y) => { for (let X = 0; X < row.length; X++) if (row[X] === 'G') ents.push({ y: Y - 0.01, f: () => drawCandle(X * TS + ox + 14, Y * TS + oy + 2, t) }); });
+  if (mapId === 'inn2') M.rows.forEach((row, Y) => { for (let X = 0; X < row.length; X++) if (row[X] === 'G') ents.push({ y: Y - 0.01, f: () => ROOMS.inn2.ok ? drawCandle(X * TS + ox + 12, Y * TS + oy - 3.4, t, true) : drawCandle(X * TS + ox + 14, Y * TS + oy + 2, t) }); });
   M.rows.forEach((row, Y) => { for (let X = 0; X < row.length; X++) if (row[X] === 'P') ents.push({ y: Y, f: () => drawMailbox(X * TS + ox + 8, Y * TS + oy + 15) }); });
   const RO = mapId in ROOMS && roomImg(mapId);
   if (RO && RO.over && RO.over.ok) { const o = RO.over, sx = M.rows[0].length * TS / RO.w, sy = M.rows.length * TS / RO.h;
@@ -952,11 +953,12 @@ function drawWorld(t) {
 // Händler als HD-Figuren (nur Anzeige): Winken beim Ansprechen, eigene Bewegung beim Kauf
 const NPCHD = { W: { k: 'schmied', map: 'smith', dy: 12, buy: 'hammer' }, S: { k: 'haendler', map: 'shop', dy: 12, buy: 'give' }, I: { k: 'wirtin', map: 'inn', dy: 12, buy: 'give' } };
 let npcAct = null;
-function drawCandle(cx, cy, t) {   // Kerze am Gästebuch: flackernde Flamme mit warmem Schein
+function drawCandle(cx, cy, t, glowOnly) {   // Kerze am Gästebuch: flackernde Flamme mit warmem Schein
   const fl = 0.8 + Math.sin(t / 180) * 0.1 + Math.sin(t / 47) * 0.06;
   x.save(); x.globalCompositeOperation = 'lighter';
   const g = x.createRadialGradient(cx, cy, 0, cx, cy, 13); g.addColorStop(0, `rgba(255,200,110,${0.42 * fl})`); g.addColorStop(0.5, `rgba(255,170,80,${0.14 * fl})`); g.addColorStop(1, 'rgba(255,160,70,0)');
   x.fillStyle = g; x.fillRect(cx - 13, cy - 13, 26, 26);
+  if (glowOnly) return x.restore();   // Raumbild hat eine eigene Kerze: nur flackernder Schein
   x.fillStyle = `rgba(255,170,60,${fl})`; x.fillRect(cx - 0.7, cy - 2.2, 1.4, 2.2);
   x.fillStyle = `rgba(255,245,200,${fl})`; x.fillRect(cx - 0.4, cy - 1.4, 0.8, 1.2);
   x.restore();
