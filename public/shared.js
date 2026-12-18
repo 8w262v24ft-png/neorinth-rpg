@@ -95,17 +95,35 @@ const TOWN = [
   'T....f........,,........f....T',
   'TTTTTTTTTTTTTT11TTTTTTTTTTTTTT',
 ];
-const INN = [
+const INN = [   // Erdgeschoss: Rezeption mit Wirtin, Gaststube, Treppe nach oben (2)
   '###########',
-  '#bwwwIwwwb#',
-  '#bwcccccwb#',
+  '#kkwwIwwkk#',
+  '#wwcccccw2#',
   '#wwwwwwwww#',
   '#wtwwwwwtw#',
   '#wwwwwwwww#',
+  '#wtwwwwwtw#',
   '#kwwwwwwwk#',
   '#wwwwwwwww#',
   '#####1#####',
 ];
+const INN2 = [   // Obergeschoss: Flur mit vier Zimmertüren (2–5), Treppe nach unten (1)
+  '###########',
+  '##2#3#4#5##',
+  '#wwwwwwwww#',
+  '#kwwwwwwwk#',
+  '#####1#####',
+];
+const ROOM = [   // Gästezimmer (für room1–room4 gleich): Bett, Tisch, Schrank
+  '#########',
+  '#bwwwwwk#',
+  '#bwwwwwk#',
+  '#wwwtwww#',
+  '#wwwwwww#',
+  '####1####',
+];
+S.ROOMS_N = 4;
+const ROOM_DOOR = [2, 4, 6, 8];   // Türspalte im Flur je Zimmer
 const SHOP = [   // passt zum Bild sprites/laden_innen.jpg (Regale oben und an den Seiten, Theke, zwei Tische)
   '###########',
   '#kk#####kk#',
@@ -209,7 +227,7 @@ function genOver() {
 S.MAPS = {
   town: {
     name: 'Elmsfeld', rows: TOWN, enc: null,
-    exits: { '1': { m: 'over', x: 6, y: 23, d: 'd' }, '2': { m: 'inn', x: 5, y: 7, d: 'u' }, '3': { m: 'shop', x: 5, y: 8, d: 'u' },
+    exits: { '1': { m: 'over', x: 6, y: 23, d: 'd' }, '2': { m: 'inn', x: 5, y: 8, d: 'u' }, '3': { m: 'shop', x: 5, y: 8, d: 'u' },
       '4': { m: 'smith', x: 5, y: 8, d: 'u' }, '5': { m: 'house', x: 5, y: 7, d: 'u' } },
     talk: {
       '4,11': 'Die Moosgrotte liegt im Nordosten. Man sagt, ein Hebel öffne ihre Tore.',
@@ -222,7 +240,12 @@ S.MAPS = {
     exits: { 'Z': { m: 'town', x: 14, y: 24, d: 'u' }, 'Y': { m: 'dun', x: 4, y: 18, d: 'u' } },
     talk: {},
   },
-  inn: { name: 'Gasthaus »Zum Hirschen«', rows: INN, enc: null, exits: { '1': { m: 'town', x: 5, y: 8, d: 'd' } }, talk: {} },
+  inn: { name: 'Gasthaus »Zum Hirschen«', rows: INN, enc: null, exits: { '1': { m: 'town', x: 5, y: 8, d: 'd' }, '2': { m: 'inn2', x: 8, y: 3, d: 'u' } }, talk: {} },
+  inn2: { name: 'Gasthaus · Obergeschoss', rows: INN2, enc: null, exits: { '1': { m: 'inn', x: 9, y: 3, d: 'd' }, '2': { m: 'room1', x: 4, y: 4, d: 'u' }, '3': { m: 'room2', x: 4, y: 4, d: 'u' }, '4': { m: 'room3', x: 4, y: 4, d: 'u' }, '5': { m: 'room4', x: 4, y: 4, d: 'u' } }, talk: {} },
+  room1: { name: 'Zimmer 1', rows: ROOM, enc: null, exits: { '1': { m: 'inn2', x: 2, y: 2, d: 'd' } }, talk: {} },
+  room2: { name: 'Zimmer 2', rows: ROOM, enc: null, exits: { '1': { m: 'inn2', x: 4, y: 2, d: 'd' } }, talk: {} },
+  room3: { name: 'Zimmer 3', rows: ROOM, enc: null, exits: { '1': { m: 'inn2', x: 6, y: 2, d: 'd' } }, talk: {} },
+  room4: { name: 'Zimmer 4', rows: ROOM, enc: null, exits: { '1': { m: 'inn2', x: 8, y: 2, d: 'd' } }, talk: {} },
   shop: { name: 'Händler', rows: SHOP, enc: null, exits: { '1': { m: 'town', x: 14, y: 7, d: 'd' } }, talk: {} },
   smith: { name: 'Schmiede', rows: SMITH, enc: null, exits: { '1': { m: 'town', x: 25, y: 8, d: 'd' } }, talk: {} },
   house: { name: 'Wohnhaus', rows: HOUSE, enc: null, exits: { '1': { m: 'town', x: 3, y: 21, d: 'd' } },
@@ -312,6 +335,7 @@ class Engine {
     const def = S.newAcc(acc.name, acc.guest, acc.cls, acc.sex);
     for (const k in def) if (acc[k] === undefined) acc[k] = def[k];
     if (!S.MAPS[acc.pos.m] || !S.walk(acc.pos.m, acc.pos.x, acc.pos.y, acc.flags)) acc.pos = { m: 'town', x: 14, y: 15, d: 'd' };
+    { const rm = /^room(\d)$/.exec(acc.pos.m); if (rm) acc.pos = { m: 'inn2', x: ROOM_DOOR[rm[1] - 1], y: 2, d: 'd' }; }   // Zimmer gelten nur bis zum Verlassen
     const s = S.stats(acc); acc.hp = Math.min(Math.max(1, acc.hp), s.mhp); acc.mp = Math.min(acc.mp, s.mmp);
     const p = { id, acc, send, map: acc.pos.m, x: acc.pos.x, y: acc.pos.y, d: acc.pos.d || 'd', in: true, col: colorOf(id),
       mb: 3, last: 0, safe: 4, lastChat: 0, blk: null, ui: null };
@@ -319,6 +343,7 @@ class Engine {
     this.P.set(id, p);
     this.tx(p, { t: 'init', id, me: this.me(p), m: p.map, x: p.x, y: p.y, d: p.d, blk: p.blk, players: this.others(p) });
     this.bmap(p.map, { t: 'pj', p: this.pub(p) }, id);
+    if (p.map === 'inn2') this.tx(p, this.roomMsg());
     const unread = (acc.mail || []).filter(l => !l.read).length;
     if (unread && !acc.guest) this.tx(p, { t: 'toast', text: unread === 1 ? 'Im Briefkasten vor dem Gasthaus liegt ein Brief für dich.' : 'Im Briefkasten vor dem Gasthaus liegen ' + unread + ' Briefe für dich.' });
     return p;
@@ -328,6 +353,7 @@ class Engine {
     if (p.trade) this.closeTrade(p.trade, 'Der Handelspartner ist gegangen.');
     if (p.duel) this.endDuel(p.duel, p.id === p.duel.A.id ? 'B' : 'A', 'Der Gegner hat das Duell verlassen.');
     if (p.battle) { p.battle = null; }
+    this.freeRoom(p);
     p.in = false; this.P.delete(id);
     this.bmap(p.map, { t: 'pl', id });
     this.dirty(p);
@@ -353,6 +379,10 @@ class Engine {
       this.bmap(p.map, { t: 'pm', id: p.id, x: p.x, y: p.y, d: p.d }, p.id);
       if (r.bump) this.bump(p, r.bump[0], r.bump[1]);
       return;
+    }
+    if (r.exit && /^room\d$/.test(r.exit.m) && !this.mayEnter(p, +r.exit.m.slice(4))) {   // fremde Zimmertür: anklopfen statt eintreten
+      this.tx(p, this.posMsg(p)); this.bmap(p.map, { t: 'pm', id: p.id, x: p.x, y: p.y, d: p.d }, p.id);
+      return this.knock(p, +r.exit.m.slice(4));
     }
     p.x = r.x; p.y = r.y; p.acc.pos = { m: p.map, x: p.x, y: p.y, d: p.d };
     if (r.blk) {
@@ -386,6 +416,9 @@ class Engine {
     p.blk = p.map === 'dun' ? (p.acc.flags.plate ? [14, 9] : S.BLOCK_START.slice()) : null;
     this.tx(p, { t: 'map', m: p.map, x: p.x, y: p.y, d: p.d, blk: p.blk, players: this.others(p) });
     this.bmap(p.map, { t: 'pj', p: this.pub(p) }, p.id);
+    if (!/^(inn|inn2|room\d)$/.test(p.map)) this.freeRoom(p);
+    if (p.map === 'inn2') this.tx(p, this.roomMsg());
+    if (/^room\d$/.test(old) && p.room === +old.slice(4) && p.slept) this.tx(p, { t: 'toast', text: 'Das Zimmer bleibt deins, bis du das Gasthaus verlässt.' });
     this.dirty(p);
     this.ev('map', p);
   }
@@ -405,6 +438,7 @@ class Engine {
       if (a.guest) return say('Ein Briefkasten. Post gibt es nur mit verbundener Wallet.');
       p.ui = 'post'; return this.postBox(p);
     }
+    if (ch === 'b' && /^room\d$/.test(p.map)) return this.sleep(p, +p.map.slice(4));
     if (ch === 'N' || ch === 'Q') return say(M.talk[k] || 'Schönes Wetter heute.');
     if (ch === 'C') {
       const ck = p.map + ':' + k; f.chests = f.chests || {};
@@ -428,8 +462,46 @@ class Engine {
     if (ch === 'h') return say('Das Gitter rührt sich nicht. Vielleicht hilft eine Bodenplatte?');
     if (ch === 'X' && !f.boss) return this.startBattle(p, ['boss'], true);
   }
+  // ---- Gasthaus: Zimmer mieten, schlafen, Besuch ----
+  roomMsg() { const occ = []; for (let i = 1; i <= S.ROOMS_N; i++) occ.push(!!(this.rooms && this.rooms[i])); return { t: 'rooms', occ }; }
+  roomsChanged() { this.bmap('inn2', this.roomMsg()); }
+  mayEnter(p, n) { const r = this.rooms && this.rooms[n]; return !!r && (r.owner === p.id || r.guests.has(p.id)); }
+  freeRoom(p) {
+    const n = p.room; if (!n || !this.rooms || !this.rooms[n] || this.rooms[n].owner !== p.id) { p.room = null; return; }
+    this.rooms[n] = null; p.room = null; p.slept = false;
+    for (const q of this.P.values()) if (q.in && q.map === 'room' + n && q !== p) {   // Besucher vor die Tür
+      this.changeMap(q, { m: 'inn2', x: ROOM_DOOR[n - 1], y: 2, d: 'd' }); this.tx(q, { t: 'toast', text: 'Der Gast ist abgereist, das Zimmer wird aufgeräumt.' });
+    }
+    this.roomsChanged();
+  }
+  knock(p, n) {
+    const r = this.rooms && this.rooms[n], say = text => this.tx(p, { t: 'dlg', text });
+    if (!r) return say('Zimmer ' + n + ' ist frei. Bei der Wirtin unten kannst du ein Zimmer mieten.');
+    const o = this.P.get(r.owner); if (!o || !o.in) return say('Niemand öffnet.');
+    const now = this.now(); if (p.knockT && now - p.knockT < 8000) return;
+    p.knockT = now; r.ask = r.ask || {}; r.ask[p.id] = now;
+    say('Du klopfst an Zimmer ' + n + ' …');
+    this.tx(o, { t: 'knock', id: p.id, name: p.acc.name, room: n });
+  }
+  on_knock_ok(p, m) {
+    const n = p.room, r = n && this.rooms && this.rooms[n]; if (!r || r.owner !== p.id || !r.ask || !r.ask[m.id]) return;
+    delete r.ask[m.id]; const q = this.P.get(m.id); if (!q || !q.in) return;
+    if (m.no) return this.tx(q, { t: 'toast', text: p.acc.name + ' möchte gerade keinen Besuch.' });
+    r.guests.add(q.id); this.tx(q, { t: 'toast', text: p.acc.name + ' öffnet dir die Tür von Zimmer ' + n + '.' });
+  }
+  sleep(p, n) {
+    const say = text => this.tx(p, { t: 'dlg', text });
+    if (p.room !== n) return say('Das ist nicht dein Bett.');
+    if (p.slept) return say('Du hast dich schon ausgeschlafen. Für eine weitere Nacht zahlst du bei der Wirtin.');
+    const s = S.stats(p.acc); p.acc.hp = s.mhp; p.acc.mp = s.mmp; p.slept = true; this.dirty(p);
+    this.tx(p, { t: 'me', me: this.me(p) }); this.tx(p, { t: 'sleep' });
+    say('Du schläfst tief und fest. HP und MP sind wieder voll.');
+  }
   on_inn(p) {
     if (p.ui !== 'inn' || this.busy(p)) return;
+    this.rooms = this.rooms || {};
+    let free = 0; for (let i = 1; i <= S.ROOMS_N; i++) if (!this.rooms[i]) free++;
+    if (!p.room && !free) return this.tx(p, { t: 'dlg', text: '„Tut mir leid, heute sind alle Zimmer belegt. Schau später wieder vorbei!“' });
     const a = p.acc, price = S.innPrice(a.lv), s = S.stats(a);
     if (this.o.charge && !a.guest) return this.o.charge(p, { kind: 'inn', price, label: 'Übernachtung' });
     if (a.gold < price) return this.tx(p, { t: 'toast', text: 'Nicht genug Guthaben.' });
@@ -439,8 +511,13 @@ class Engine {
   grant(p, req) {
     const a = p.acc;
     if (req.kind === 'inn') {
-      const s = S.stats(a); a.hp = s.mhp; a.mp = s.mmp;
-      this.tx(p, { t: 'dlg', text: 'Du schläfst tief und fest. HP und MP sind wieder voll.' });
+      this.rooms = this.rooms || {};
+      let n = p.room; if (!n) for (let i = 1; i <= S.ROOMS_N; i++) if (!this.rooms[i]) { n = i; break; }
+      if (!n) { const s = S.stats(a); a.hp = s.mhp; a.mp = s.mmp; this.tx(p, { t: 'me', me: this.me(p) }); this.tx(p, { t: 'dlg', text: 'Alle Zimmer waren belegt, du ruhst dich in der Gaststube aus. HP und MP sind wieder voll.' }); this.dirty(p); return; }
+      if (!this.rooms[n]) { this.rooms[n] = { owner: p.id, guests: new Set() }; this.roomsChanged(); }
+      p.room = n; p.slept = false;
+      this.tx(p, { t: 'room', n });
+      this.tx(p, { t: 'dlg', text: '„Hier ist dein Schlüssel für Zimmer ' + n + '. Die Treppe hinauf, gute Nacht!“' });
     } else if (req.kind === 'mail') {
       return this.mailDone(a, req);
     } else if (req.kind === 'buy') {
