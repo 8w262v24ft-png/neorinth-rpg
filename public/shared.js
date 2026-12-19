@@ -10,11 +10,11 @@ S.ITEMS = {
   wsword:  { n: 'Holzschwert',      t: 'wpn', atk: 2,  price: 5,   d: 'Angriff +2' },
   bsword:  { n: 'Bronzeschwert',    t: 'wpn', atk: 6,  price: 60,  d: 'Angriff +6' },
   ssword:  { n: 'Stahlschwert',     t: 'wpn', atk: 10, price: 180, d: 'Angriff +10' },
-  isword:  { n: 'Grottenklinge',    t: 'wpn', atk: 15, price: 0,   d: 'Angriff +15' },
+  isword:  { n: 'Wurzelklinge',    t: 'wpn', atk: 15, price: 0,   d: 'Angriff +15' },
   cloth:   { n: 'Stoffhemd',        t: 'arm', def: 1,  price: 5,   d: 'Abwehr +1' },
   leather: { n: 'Lederrüstung',     t: 'arm', def: 4,  price: 50,  d: 'Abwehr +4' },
   chain:   { n: 'Kettenhemd',       t: 'arm', def: 8,  price: 150, d: 'Abwehr +8' },
-  key:     { n: 'Grottenschlüssel', t: 'key', price: 0, trade: false, d: 'Öffnet eine Tür' },
+  key:     { n: 'Höhlenschlüssel', t: 'key', price: 0, trade: false, d: 'Öffnet eine Tür' },
 };
 S.SPELLS = {
   fire: { n: 'Feuer',  mp: 4, lv: 1, kind: 'one' },
@@ -31,7 +31,7 @@ S.MON = {
   pilz:   { n: 'Pilzling',       hp: 34,  atk: 14, def: 5,  agi: 6,  xp: 18,  gold: 11 },
   spinne: { n: 'Moosspinne',     hp: 30,  atk: 16, def: 4,  agi: 15, xp: 20,  gold: 12 },
   ranke:  { n: 'Würgeranke',     hp: 52,  atk: 18, def: 8,  agi: 4,  xp: 28,  gold: 16 },
-  boss:   { n: 'Grottenwächter', hp: 300, atk: 24, def: 10, agi: 8,  xp: 200, gold: 150 },
+  boss:   { n: 'Wurzelwächter', hp: 300, atk: 24, def: 10, agi: 8,  xp: 200, gold: 150 },
 };
 S.xpNeed = lv => Math.floor(14 * Math.pow(lv, 1.6));
 // Klassen: Faktoren auf die Grundwerte, Zauber mit dem Level, ab dem sie gelernt werden
@@ -258,9 +258,9 @@ const MAPS_ = {
     exits: { '1': { m: 'over', x: 6, y: 23, d: 'd' }, '2': { m: 'inn', x: 5, y: 8, d: 'u' }, '3': { m: 'shop', x: 5, y: 8, d: 'u' },
       '4': { m: 'smith', x: 5, y: 8, d: 'u' }, '5': { m: 'house', x: 5, y: 7, d: 'u' } },
     talk: {
-      '4,11': 'Die Moosgrotte liegt im Nordosten. Man sagt, ein Hebel öffne ihre Tore.',
+      '4,11': 'Die Wurzelhöhlen liegen im Osten unter dem alten Baum. Man sagt, ein Hebel öffne ihre Tore.',
       '25,12': 'Andere Abenteurer handeln gern. Tippe im Menü auf »Spieler«, um zu handeln oder ein Duell zu fordern.',
-      '11,13': 'Älteste: Der Grottenwächter ist erwacht! Rüste dich bei Schmied und Händler aus und besiege ihn.',
+      '11,13': 'Älteste: Der Wurzelwächter ist erwacht! Rüste dich bei Schmied und Händler aus und besiege ihn.',
     },
   },
   over: {
@@ -281,7 +281,7 @@ const MAPS_ = {
     talk: {},
   },
   dun: {
-    name: 'Moosgrotte', rows: DUN, enc: 'dun',
+    name: 'Wurzelhöhlen', rows: DUN, enc: 'dun',
     exits: { '1': { m: 'over', x: 33, y: 5, d: 'd' } },
     talk: {},
   },
@@ -321,6 +321,23 @@ S.PLACES = {   // Ortsnamen auf dem Kartenbild: Punkt und Fläche der Beschriftu
   gruenwacht: { n: 'Grünwacht', x: 403, y: 555, b: [393, 540, 480, 570] }, farnfurt: { n: 'Farnfurt', x: 458, y: 590, b: [448, 575, 525, 605] },
 };
 S.REGION_LABEL = { hirschental: [525, 548, 690, 580], smaragdforst: [392, 494, 556, 526] };
+// Gebietskarten (eigene Bilder, mittlere Ebene der Weltkarte): Umrechnung, Orte mit Beschriftung, eigenes Erkundungsraster
+S.RMAPS = {
+  hirschental: { w: 1536, h: 1024, cell: 32, r: 3, near: 70,
+    pos: (m, x, y) => m === 'over' ? { x: 392 + (x - 5.5) * 27, y: 740 + (y - 21.5) * 12 } : m === 'dun' ? { x: 1135, y: 530 }
+      : m === 'town' ? { x: 392 + (x - 14) * 2.5, y: 740 + (y - 15) * 2.5 } : S.REGION(m) === 'hirschental' && m !== 'hain' ? { x: 392, y: 740 } : null,
+    places: [   // k = gemeinsamer Schlüssel mit S.PLACES (Kontinentkarte), b = Fläche der Beschriftung
+      { k: 'hirschen', x: 380, y: 745, b: [300, 600, 560, 765] }, { k: 'muehlenfeld', x: 737, y: 745, b: [700, 670, 880, 765] },
+      { k: 'hohenfurt', x: 400, y: 302, b: [380, 215, 600, 325] }, { k: 'goldweide', x: 1068, y: 362, b: [960, 290, 1210, 380] },
+      { k: 'grenzwacht', n: 'Grenzwacht', x: 180, y: 470, b: [125, 410, 350, 520] }, { k: 'falkenruh', n: 'Ruine Falkenruh', x: 720, y: 350, b: [660, 300, 880, 400] },
+      { k: 'hirschquell', n: 'Hirschquell', x: 520, y: 515, b: [460, 465, 690, 550] }, { k: 'wiesenwald', n: 'Wiesenwald', x: 870, y: 540, b: [720, 430, 1010, 600] },
+      { k: 'wurzelhoehlen', n: 'Wurzelhöhlen', x: 1135, y: 530, b: [1040, 445, 1310, 565] }, { k: 'muehlenbach', n: 'Mühlenbach', x: 840, y: 640, b: [780, 620, 905, 660] },
+      { k: 'florias', n: 'Florias Schrein', x: 490, y: 800, b: [400, 755, 595, 845] }, { k: 'hirschkrypta', n: 'Hirschkrypta', x: 765, y: 840, b: [720, 800, 935, 865] },
+    ],
+    always: [[30, 20, 460, 135], [1385, 5, 1530, 140], [1300, 735, 1520, 980], [30, 955, 370, 1000]],   // Titel, Kompass, Legende, Massstab
+  },
+};
+S.PLACES_N = {}; for (const k in S.RMAPS) for (const o of S.RMAPS[k].places) if (o.n) S.PLACES_N[o.k] = o.n;
 S.fogBits = hex => { const b = new Uint8Array(S.FOG.w * S.FOG.h / 8); if (typeof hex === 'string') for (let i = 0; i < b.length && i * 2 < hex.length; i++) b[i] = parseInt(hex.substr(i * 2, 2), 16) || 0; return b; };
 S.fogHex = b => { let s = ''; for (const v of b) s += (v < 16 ? '0' : '') + v.toString(16); return s; };
 S.fogHas = (b, i) => !!(b[i >> 3] & (1 << (i & 7)));
@@ -397,7 +414,7 @@ class Engine {
   me(p) {
     const a = p.acc, s = S.stats(a);
     return { name: a.name, cls: a.cls, sex: a.sex, hair: a.hair, spells: Object.keys(S.SPELLS).filter(k => S.knows(a, k)), lv: a.lv, xp: a.xp, need: S.xpNeed(a.lv), hp: a.hp, mp: a.mp, ip: a.ip || 0, ...s,
-      gold: a.gold, inv: a.inv, wpn: a.wpn, arm: a.arm, flags: a.flags, pvp: a.pvp, guest: !!a.guest, seen: a.seen || [], fog: a.fog || '', places: a.places || [], mail: (a.mail || []).filter(l => !l.read).length, inn: a.inn ? (a.inn.slept ? 2 : 1) : 0 };
+      gold: a.gold, inv: a.inv, wpn: a.wpn, arm: a.arm, flags: a.flags, pvp: a.pvp, guest: !!a.guest, seen: a.seen || [], fog: a.fog || '', fogr: a.fogr || {}, places: a.places || [], mail: (a.mail || []).filter(l => !l.read).length, inn: a.inn ? (a.inn.slept ? 2 : 1) : 0 };
   }
   others(p) { const r = []; for (const q of this.P.values()) if (q.in && q.map === p.map && q.id !== p.id) r.push(this.pub(q)); return r; }
   pbusy(p) { this.bmap(p.map, { t: 'pb', id: p.id, busy: this.busy(p) }, p.id); }
@@ -554,7 +571,7 @@ class Engine {
       if (!a.inv.key) return say('Die Tür ist verschlossen. Ein Schlüssel muss her.');
       if (--a.inv.key <= 0) delete a.inv.key;
       f.door = 1; this.dirty(p); this.tx(p, { t: 'me', me: this.me(p) });
-      return say('Der Grottenschlüssel passt. Die Tür schwingt auf!');
+      return say('Der Höhlenschlüssel passt. Die Tür schwingt auf!');
     }
     if (ch === 'g') return say('Ein schweres Gitter. Irgendwo muss ein Hebel sein.');
     if (ch === 'h') return say('Das Gitter rührt sich nicht. Vielleicht hilft eine Bodenplatte?');
@@ -569,11 +586,25 @@ class Engine {
       if (x < 0 || y < 0 || x >= F.w || y >= F.h || (x - cx) ** 2 + (y - cy) ** 2 > F.r * F.r + 1) continue;
       const i = y * F.w + x; if (!S.fogHas(b, i)) { b[i >> 3] |= 1 << (i & 7); add.push(i); }
     }
-    const found = [];
+    const found = [], name = k => (S.PLACES[k] && S.PLACES[k].n) || k;
     for (const k in S.PLACES) { const o = S.PLACES[k]; if (!a.places.includes(k) && Math.hypot(o.x - pos.x, o.y - pos.y) <= 30) { a.places.push(k); found.push(k); } }
     if (add.length) { a.fog = S.fogHex(b); this.tx(p, { t: 'fog', c: add }); }
-    if (found.length) { this.tx(p, { t: 'places', places: a.places }); if (!quiet) this.tx(p, { t: 'toast', text: 'Auf der Karte entdeckt: ' + found.map(k => S.PLACES[k].n).join(', ') }); }
-    if (add.length || found.length) this.dirty(p);
+    // Gebietskarte: eigenes Raster und Orte
+    const rk = S.REGION(p.map), R = S.RMAPS[rk], rp = R && R.pos(p.map, p.x, p.y); let radd = [];
+    if (rp) {
+      a.fogr = a.fogr || {}; p.fogR = p.fogR || {};
+      const n = Math.ceil(R.w / R.cell) * Math.ceil(R.h / R.cell), W = Math.ceil(R.w / R.cell);
+      const rb = p.fogR[rk] || (p.fogR[rk] = (() => { const u = new Uint8Array(Math.ceil(n / 8)); const hx = a.fogr[rk] || ''; for (let i = 0; i < u.length && i * 2 < hx.length; i++) u[i] = parseInt(hx.substr(i * 2, 2), 16) || 0; return u; })());
+      const cx = Math.floor(rp.x / R.cell), cy = Math.floor(rp.y / R.cell);
+      for (let y = cy - R.r; y <= cy + R.r; y++) for (let x = cx - R.r; x <= cx + R.r; x++) {
+        if (x < 0 || y < 0 || x >= W || y >= Math.ceil(R.h / R.cell) || (x - cx) ** 2 + (y - cy) ** 2 > R.r * R.r + 1) continue;
+        const i = y * W + x; if (!(rb[i >> 3] & (1 << (i & 7)))) { rb[i >> 3] |= 1 << (i & 7); radd.push(i); }
+      }
+      for (const o of R.places) if (!a.places.includes(o.k) && Math.hypot(o.x - rp.x, o.y - rp.y) <= R.near) { a.places.push(o.k); found.push(o.k); if (o.n && !S.PLACES[o.k]) S.PLACES_N[o.k] = o.n; }
+      if (radd.length) { a.fogr[rk] = S.fogHex(rb); this.tx(p, { t: 'fogr', r: rk, c: radd }); }
+    }
+    if (found.length) { this.tx(p, { t: 'places', places: a.places }); if (!quiet) this.tx(p, { t: 'toast', text: 'Auf der Karte entdeckt: ' + found.map(k => (S.PLACES[k] && S.PLACES[k].n) || S.PLACES_N[k] || k).join(', ') }); }
+    if (add.length || found.length || radd.length) this.dirty(p);
   }
   byName(name) { for (const q of this.P.values()) if (q.in && q.acc.name === name) return q; return null; }
   home(name) { this.homes = this.homes || {}; return this.homes[name] || (this.homes[name] = { guests: new Set(), ask: {}, inv: {} }); }

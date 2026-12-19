@@ -619,18 +619,19 @@ function onMsg(m) {
 function flushQ() { while (holdQ.length && mode !== 'battle') handle(holdQ.shift()); }
 function handle(m) {
   switch (m.t) {
-    case 'init': myId = m.id; me = m.me; fogB = null; enterMap(m.m, m.x, m.y, m.d, m.blk, m.players); startWorld(); break;
+    case 'init': myId = m.id; me = m.me; fogB = null; fogRB = {}; enterMap(m.m, m.x, m.y, m.d, m.blk, m.players); startWorld(); break;
     case 'map': enterMap(m.m, m.x, m.y, m.d, m.blk, m.players); waitMap = false; break;
     case 'pos': px = m.x; py = m.y; pd = m.d; blk = m.blk; tw = null; route = []; waitMap = false; break;
     case 'sleep': sleepFx = performance.now(); break;
     case 'fog': if (!fogB) fogB = S.fogBits(me && me.fog); for (const i of m.c) fogB[i >> 3] |= 1 << (i & 7); break;
     case 'places': if (me) me.places = m.places; break;
+    case 'fogr': { const u = rmBits(m.r); for (const i of m.c) u[i >> 3] |= 1 << (i & 7); } break;
     case 'knock': showAsk(m, 'knock'); break;
     case 'invite': showAsk(m, 'invite'); break;
     case 'gb': gbData = m; if (m.open || panelKind === 'gb') openGb(); break;
     case 'gbinfo': if (panelKind === 'gb') { gbInfo = m.text; openGb(); } else toast(m.text); break;
     case 'myroom': mrData = m; if (m.open || panelKind === 'myroom') openMyRoom(); break;
-    case 'me': me = m.me; fogB = null; hud(); if (panelKind) refreshPanel(); break;
+    case 'me': me = m.me; fogB = null; fogRB = {}; hud(); if (panelKind) refreshPanel(); break;
     case 'pj': others.set(m.p.id, { ...m.p, rx: m.p.x, ry: m.p.y, mv: 0 }); if (panelKind === 'players') refreshPanel(); break;
     case 'pl': others.delete(m.id); if (panelKind === 'players') refreshPanel(); break;
     case 'pm': { const o = others.get(m.id); if (o) { if (o.x !== m.x || o.y !== m.y) o.mv = frameT; o.x = m.x; o.y = m.y; o.d = m.d; } break; }
@@ -1196,9 +1197,9 @@ function priceInfo(coins) {
 }
 function openHelp() {
   panel('HILFE', `${FINE ? '<p>Klicke auf ein Feld, und dein Held läuft dorthin. Klickst du auf Bewohner, Händler, Truhen, Hebel oder Türen, läuft er hin und benutzt sie. Laufen geht auch mit Pfeiltasten oder W/A/S/D.</p><p>Tasten: M Menü, C Chat, Enter weiter, Esc zurück. In Kampf und Menüs wählst du mit 1 bis 9 oder den Pfeiltasten und Enter.</p>' : '<p>Tippe auf ein Feld, und dein Held läuft dorthin. Tippst du auf Bewohner, Händler, Truhen, Hebel oder Türen, läuft er hin und benutzt sie. Oder ziehe mit dem Finger wie mit einem Joystick.</p>'}
-    <p>In Wiesen und in der Moosgrotte lauern Monster. Kämpfe sind rundenbasiert.</p>
+    <p>In Wiesen, Wäldern und in den Wurzelhöhlen lauern Monster. Kämpfe sind rundenbasiert.</p>
     <p>IP füllt sich, wenn du Schaden nimmst. Bei 100 IP kannst du einen Spezialangriff auf alle Gegner einsetzen.</p>
-    <p>Moosgrotte: Hebel, Schlüssel und ein Steinblock auf einer Bodenplatte öffnen den Weg. Steckt der Block fest, verlasse die Grotte und komm zurück.</p>
+    <p>Wurzelhöhlen: Hebel, Schlüssel und ein Steinblock auf einer Bodenplatte öffnen den Weg. Steckt der Block fest, verlasse die Höhlen und komm zurück.</p>
     <p>Die Währung ist ${TOK()}: Monster lassen es fallen, Händler und Gasthaus wollen es haben. Mit verbundener Wallet bezahlst du direkt aus Keplr. Beute siehst du oben grün, sie wird beim nächsten Händler ausgezahlt.</p>
     <p>Händler, Schmied und Gasthaus findest du in den Häusern von Elmsfeld. Sprich sie über die Theke an.</p>
     <p>Am Briefkasten vor dem Gasthaus schreibst du anderen Helden Briefe und legst bis zu drei Gegenstände bei.</p>
@@ -1278,6 +1279,30 @@ const WREG_NAME = { frostwacht: 'Frostwacht', nordmark: 'Nordmark', eisenkrone: 
   mondmark: 'Mondmark', sonnensteppe: 'Sonnensteppe', kupferwueste: 'Kupferwüste', daemmerbruch: 'Dämmerbruch', nachtmoor: 'Nachtmoor', salzmark: 'Salzmark', ascheninseln: 'Ascheninseln' };
 function wmPos() { return S.wmPos(mapId, px, py); }   // Standort auf dem Kartenbild (gleiche Umrechnung wie der Server)
 let fogB = null;   // erkundete Zellen der Weltkarte
+let fogRB = {};   // erkundete Zellen der Gebietskarten
+const RMIMG = {};
+function rmBits(r) {   // Bitfeld einer Gebietskarte (vom Server, ergänzt um laufende Meldungen)
+  if (fogRB[r]) return fogRB[r];
+  const R = S.RMAPS[r], n = Math.ceil(R.w / R.cell) * Math.ceil(R.h / R.cell), u = new Uint8Array(Math.ceil(n / 8)), hx = (me && me.fogr && me.fogr[r]) || '';
+  for (let i = 0; i < u.length && i * 2 < hx.length; i++) u[i] = parseInt(hx.substr(i * 2, 2), 16) || 0;
+  return (fogRB[r] = u);
+}
+function rmFog(r) {   // Nebel über der Gebietskarte: nur Erkundetes, entdeckte Ortsnamen, Titel/Legende/Kompass
+  const R = S.RMAPS[r], f0 = document.createElement('canvas'); f0.width = R.w / 2; f0.height = R.h / 2;
+  const f = f0.getContext('2d'); f.fillStyle = '#0b1020'; f.fillRect(0, 0, f0.width, f0.height);
+  let sd = 7; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 60; i++) { const x0 = rnd() * f0.width, y0 = rnd() * f0.height, r0 = 30 + rnd() * 70, g0 = f.createRadialGradient(x0, y0, 0, x0, y0, r0);
+    g0.addColorStop(0, `rgba(70,86,120,${0.10 + rnd() * 0.12})`); g0.addColorStop(1, 'rgba(70,86,120,0)'); f.fillStyle = g0; f.fillRect(x0 - r0, y0 - r0, r0 * 2, r0 * 2); }
+  f.globalCompositeOperation = 'destination-out';
+  const b = rmBits(r), W = Math.ceil(R.w / R.cell), n = W * Math.ceil(R.h / R.cell), rad = R.cell * 1.15 / 2;
+  for (let i = 0; i < n; i++) if (b[i >> 3] & (1 << (i & 7))) { const x0 = ((i % W) + 0.5) * R.cell / 2, y0 = (Math.floor(i / W) + 0.5) * R.cell / 2, g = f.createRadialGradient(x0, y0, 0, x0, y0, rad);
+    g.addColorStop(0, '#000'); g.addColorStop(0.6, '#000'); g.addColorStop(1, '#0000'); f.fillStyle = g; f.fillRect(x0 - rad, y0 - rad, rad * 2, rad * 2); }
+  f.fillStyle = '#000';
+  const box = q4 => f.fillRect(q4[0] / 2, q4[1] / 2, (q4[2] - q4[0]) / 2, (q4[3] - q4[1]) / 2);
+  R.always.forEach(box);
+  const pl = (me && me.places) || []; for (const o of R.places) if (pl.includes(o.k)) box(o.b);
+  return f0;
+}
 function wmLocal() {   // Ortskarte: aktuelle Karte, in Häusern das Dorf mit Standort an der Haustür
   const door = { inn: '2', inn2: '2', shop: '3', smith: '4', house: '5' }[S.base(mapId) === 'room' ? 'inn' : mapId];
   if (door) { const R = S.MAPS.town.rows; for (let y = 0; y < R.length; y++) { const xx = R[y].indexOf(door); if (xx >= 0) return { m: 'town', x: xx, y: y + 1 }; } }
@@ -1327,6 +1352,8 @@ function openWorldMap() {
   const camFor = lvl => lvl === 1 ? { x: 0, y: 0, w: 1024, h: 1536 } : (() => { const r = WREG[WM.reg]; const s = Math.max(r[2], r[3]) * 1.5; return { x: r[0] - s, y: r[1] - s, w: s * 2, h: s * 2 }; })();
   const setLvl = (lvl, reg) => {
     WM.lvl = lvl; if (reg) WM.reg = reg;
+    WM.rm = lvl === 2 && S.RMAPS[WM.reg] ? WM.reg : null;
+    if (WM.rm) { if (!RMIMG[WM.rm]) { RMIMG[WM.rm] = new Image(); RMIMG[WM.rm].src = SP('karte_' + WM.rm); } WM.rfog = rmFog(WM.rm); }
     if (lvl < 3) { WM.to = camFor(lvl); if (!WM.cam) WM.cam = { ...WM.to }; WM.t0 = performance.now(); WM.from = { ...WM.cam }; }
     else WM.local = wmLocal();
     const loc = S.mapName(mapId), rn = WREG_NAME[here];
@@ -1341,7 +1368,7 @@ function openWorldMap() {
     btn('Schliessen', close);
   };
   c.addEventListener('click', e => {   // Antippen: in ein entdecktes Gebiet zoomen
-    if (WM.lvl === 3) return;
+    if (WM.lvl === 3 || WM.rm) return;
     const rc = c.getBoundingClientRect(), v = WM.view; if (!v) return;
     const ix = v.cx + (e.clientX - rc.left - v.ox) / v.k, iy = v.cy + (e.clientY - rc.top - v.oy) / v.k;
     let best = null, bd = 1.15;
@@ -1354,12 +1381,20 @@ function openWorldMap() {
   const draw = () => {
     if (!WM.open) return;
     const vw = Math.min(innerWidth * 0.94, 900), vh = innerHeight * 0.68, dpr = Math.min(2, devicePixelRatio || 1);
-    const ar = WM.lvl === 1 ? 1024 / 1536 : WM.lvl === 2 ? 1 : (() => { const R = S.MAPS[WM.local.m].rows; return R[0].length / R.length; })();
+    const ar = WM.lvl === 1 ? 1024 / 1536 : WM.rm ? S.RMAPS[WM.rm].w / S.RMAPS[WM.rm].h : WM.lvl === 2 ? 1 : (() => { const R = S.MAPS[WM.local.m].rows; return R[0].length / R.length; })();
     const w = Math.round(Math.min(vw, vh * ar)), h = Math.round(w / ar);
     if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); c.style.width = w + 'px'; c.style.height = h + 'px'; }
     q.setTransform(1, 0, 0, 1, 0, 0); q.fillStyle = '#0b1020'; q.fillRect(0, 0, c.width, c.height);
     const t = performance.now() / 1000, pu = (t % 1.4) / 1.4;
-    if (WM.lvl < 3) {
+    const RI = WM.rm && RMIMG[WM.rm];
+    if (WM.rm && RI.complete && RI.naturalWidth) {   // Gebietskarte
+      const R = S.RMAPS[WM.rm], k = c.width / R.w; q.setTransform(k, 0, 0, k, 0, 0);
+      q.drawImage(RI, 0, 0, R.w, R.h); q.drawImage(WM.rfog, 0, 0, R.w, R.h);
+      const p = R.pos(mapId, px, py), m = 1.4;
+      if (p) { q.strokeStyle = `rgba(196,40,40,${1 - pu})`; q.lineWidth = 8 * m; q.beginPath(); q.arc(p.x, p.y, (16 + pu * 52) * m, 0, 7); q.stroke();
+        q.fillStyle = '#1a1228'; q.beginPath(); q.arc(p.x, p.y, 18 * m, 0, 7); q.fill(); q.fillStyle = '#ffd86b'; q.beginPath(); q.arc(p.x, p.y, 14 * m, 0, 7); q.fill();
+        q.fillStyle = '#c4283c'; q.beginPath(); q.arc(p.x, p.y, 7 * m, 0, 7); q.fill(); }
+    } else if (WM.lvl < 3) {
       const a = Math.min(1, (performance.now() - WM.t0) / 450), e2 = a < 1 ? 1 - Math.pow(1 - a, 3) : 1, F = WM.from, T = WM.to;
       WM.cam = { x: F.x + (T.x - F.x) * e2, y: F.y + (T.y - F.y) * e2, w: F.w + (T.w - F.w) * e2, h: F.h + (T.h - F.h) * e2 };
       const C = WM.cam, k = Math.min(c.width / C.w, c.height / C.h), ox = (c.width - C.w * k) / 2, oy = (c.height - C.h * k) / 2;
@@ -1496,7 +1531,7 @@ function startBattle(m) {
   $('bui').classList.remove('hidden');
   renderStat();
   const names = B.en.map(e => e.n).join(', ');
-  setMsg(B.kind === 'pvp' ? 'Duell gegen ' + esc(names) + '!' : B.boss ? 'Der Grottenwächter erhebt sich!' : esc(names) + (B.en.length > 1 ? ' tauchen auf!' : ' taucht auf!'));
+  setMsg(B.kind === 'pvp' ? 'Duell gegen ' + esc(names) + '!' : B.boss ? 'Der Wurzelwächter erhebt sich!' : esc(names) + (B.en.length > 1 ? ' tauchen auf!' : ' taucht auf!'));
   setTimeout(() => { if (B) { B.busy = false; renderCmd(); } }, 1100);
   renderCmd();
 }
@@ -1651,7 +1686,7 @@ function battleEnd(end) {
   let lines = [];
   if (end.pvp) lines.push(end.r === 'win' ? 'Du hast das Duell gegen ' + esc(end.opp) + ' gewonnen!' : 'Du hast das Duell gegen ' + esc(end.opp) + ' verloren.', end.why ? esc(end.why) : '');
   else if (end.r === 'win') {
-    lines.push(end.boss ? 'Der Grottenwächter zerfällt zu Staub!' : 'Sieg!', 'Du erhältst ' + end.xp + ' EXP' + (end.gold ? ' und ' + fmtN(end.gold) + ' ' + TOK() : '') + '.');
+    lines.push(end.boss ? 'Der Wurzelwächter zerfällt zu Staub!' : 'Sieg!', 'Du erhältst ' + end.xp + ' EXP' + (end.gold ? ' und ' + fmtN(end.gold) + ' ' + TOK() : '') + '.');
     if (walletMode() && end.gold) lines.push('<span class="mini">Beute gesamt: +' + fmtN(me.gold) + ' ' + TOK() + '. Sie wird beim nächsten Händler an deine Wallet ausgezahlt.</span>');
     if (end.capped) lines.push('<span class="mini">Tageslimit für Beute erreicht. Morgen gibt es wieder ' + TOK() + '.</span>');
     if (end.drops && end.drops.potion) lines.push('Gefunden: ' + end.drops.potion + '× Trank.');

@@ -8,7 +8,8 @@ Umrechnung Spielkarte → Kartenbild: `S.wmPos` (shared.js), Gebiete in `WREG` (
 | # | Gebiet | Stufe | Inhalt | Stand |
 |---|--------|-------|--------|-------|
 | 1 | Hirschental (Dorf Elmsfeld) | 1–6 | Startdorf, Gasthaus, Laden, Schmiede, Ebene mit Schleim/Wolf/Hornisse; Orte Hohenfurt, Goldweide, Mühlenfeld | fertig (Dorf Elmsfeld) |
-| 1a | Moosgrotte (NO-Rand Hirschental) | 5–9 | erster Dungeon, Grottenwächter | fertig |
+| 1a | Wurzelhöhlen (Osten Hirschental) | 5–9 | erster Dungeon, Wurzelwächter | fertig |
+| 1b | Hirschkrypta (Süden Hirschental) | 8–12 | zweiter Dungeon | geplant |
 | 2 | Smaragdforst | 6–10 | Wald westlich, Bach, 3 Truhen, Pilzling/Moosspinne/Würgeranke; Orte Quellhain, Eichenheim, Grünwacht (Festung), Farnfurt | Wald fertig |
 | 3 | Silberauen / Ewigenhain | 9–13 | Flussland, Florias Tempel (Heiligtum), Lebensbaum (Verlies) | geplant |
 | 4 | Kronenland | – | Hauptstadt Floriath, Kronenhafen, Königswacht | geplant |
