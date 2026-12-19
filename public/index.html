@@ -716,8 +716,8 @@ function onMsg(m) {
 function flushQ() { while (holdQ.length && mode !== 'battle') handle(holdQ.shift()); }
 function handle(m) {
   switch (m.t) {
-    case 'init': myId = m.id; me = m.me; fogB = null; fogRB = {}; enterMap(m.m, m.x, m.y, m.d, m.blk, m.players); startWorld(); break;
-    case 'map': enterMap(m.m, m.x, m.y, m.d, m.blk, m.players); waitMap = false; break;
+    case 'init': myId = m.id; me = m.me; fogB = null; fogRB = {}; enterMap(m.m, m.x, m.y, m.d, m.blk, m.players); if (m.cat) catSet(m.cat, 1); startWorld(); break;
+    case 'map': enterMap(m.m, m.x, m.y, m.d, m.blk, m.players); if (m.cat) catSet(m.cat, 1); waitMap = false; break;
     case 'pos': px = m.x; py = m.y; pd = m.d; blk = m.blk; tw = null; route = []; waitMap = false; break;
     case 'sleep': sleepFx = performance.now(); break;
     case 'fog': if (!fogB) fogB = S.fogBits(me && me.fog); for (const i of m.c) fogB[i >> 3] |= 1 << (i & 7); break;
@@ -734,6 +734,7 @@ function handle(m) {
     case 'pm': { const o = others.get(m.id); if (o) { if (o.x !== m.x || o.y !== m.y) o.mv = frameT; o.x = m.x; o.y = m.y; o.d = m.d; } break; }
     case 'pb': { const o = others.get(m.id); if (o) o.busy = m.busy; break; }
     case 'dlg': showDlg(m.text); break;
+    case 'cat': catSet(m); break;
     case 'toast': toast(m.text); break;
     case 'role': myRole = m.role; myRoleName = m.name; if (panelKind === 'menu') openMenu(); break;
     case 'gmstate': gmS = m.s; openGm(); break;
@@ -790,6 +791,7 @@ function startOffline(name, cls, sex, hair) {
   const eng = new S.Engine({ accounts: () => [acc], onEvent: k => { if (k === 'dirty') { try { localStorage.setItem('neoAcc', JSON.stringify(acc)); } catch { } } } });
   net = { send: o => setTimeout(() => eng.handle('offline', o), 0) };
   eng.join('offline', acc, m => setTimeout(() => onMsg(JSON.parse(JSON.stringify(m))), 0));
+  clearInterval(startOffline.cat); startOffline.cat = setInterval(() => eng.catTick(), 620);
 }
 
 // ===================== Titel & Login =====================
@@ -919,6 +921,7 @@ function tryStep(d) {
   lastStep = now;
   const r = S.step(mapId, px, py, d, me.flags, blk);
   pd = d;
+  if (r && r.ok && catAt(r.x, r.y)) { held = null; lastStep = now + 250; meow(); return 'bump'; }   // in die Katze gelaufen
   send({ t: 'move', d });
   if (!r || !r.ok) {
     held = null; lastStep = now + 250;
@@ -969,6 +972,7 @@ function tapTile(lx, ly) {
   if (mode !== 'world' || !me || uiOpen()) return;
   const tx = Math.floor((lx - cam.ox) / TS), ty = Math.floor((ly - cam.oy) / TS);
   if (tx === px && ty === py) return;
+  if (catAt(tx, ty)) { route = []; held = null; return meow(); }   // Katze angetippt
   const p = findPath(tx, ty);
   mark = { x: tx, y: ty, t: performance.now(), ok: !!(p && p.length) };
   route = p || []; held = null;
@@ -1064,7 +1068,7 @@ function drawWorld(t) {
   if (RO && RO.over && RO.over.ok) { const o = RO.over, sx = M.rows[0].length * TS / RO.w, sy = M.rows.length * TS / RO.h;
     ents.push({ y: o.row, f: () => { x.save(); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.drawImage(o.img, o.x * sx + ox, o.y * sy + oy, o.w * sx, o.h * sy); x.restore(); } }); }
   for (const p of dorfProps(mapId)) ents.push({ y: p.row, f: () => drawProp(p, ox, oy) });
-  if (mapId === 'town') { const c = catStep(t, px, py); ents.push({ y: c.y + 0.02, f: () => drawCat(c, ox, oy, t) }); }
+  if (mapId === 'town' && CAT.s) { const c = catStep(t); ents.push({ y: c.y + 0.02, f: () => drawCat(c, ox, oy, t) }); }
   for (const b of buildings(mapId)) ents.push({ y: b.row + 0.6, f: () => { const im = bldImg(b.img); if (im) { x.save(); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; if (b.flip) { x.translate(b.x + ox + b.w, b.y + oy); x.scale(-1, 1); x.drawImage(im, 0, 0, b.w, b.h); } else x.drawImage(im, b.x + ox, b.y + oy, b.w, b.h); x.restore(); } } });
   if (mapId === 'dun' && blk) ents.push({ y: blk[1], f: () => { const bx = blk[0] * TS + ox, by = blk[1] * TS + oy; x.fillStyle = '#5a5468'; x.fillRect(bx + 1, by + 1, 14, 15); x.fillStyle = '#7a7488'; x.fillRect(bx + 1, by + 1, 14, 4); x.fillStyle = '#3a3448'; x.fillRect(bx + 1, by + 13, 14, 3); x.fillStyle = '#9a94a8'; x.fillRect(bx + 3, by + 7, 4, 2); } });
   if (mapId === 'dun' && !me.flags.boss) ents.push({ y: 2, f: () => drawMon(x, 'boss', 23 * TS + ox + 8, 2 * TS + oy + 4, t / 1000, 0.55) });
@@ -1085,29 +1089,23 @@ const NPCHD = { W: { k: 'schmied', map: 'smith', dy: 12, buy: 'hammer' }, S: { k
   'N@4,11': { k: 'bursche', map: 'town', dy: 15.5 }, 'N@23,9': { k: 'maedchen', map: 'town', dy: 15.5 }, 'Q@11,13': { k: 'aelteste', map: 'town', dy: 15.5 },
   'N@6,5': { k: 'bewohnerin', map: 'house', dy: 15.5 } };
 let npcAct = null;
-// Katze in Elmsfeld: läuft auf Wegen und Platz umher, bleibt ab und zu sitzen (nur Anzeige, je Gerät eigener Weg)
+// Katze in Elmsfeld: Position kommt vom Server (Nachricht cat), hier nur weich überblendet
 const CAT = { s: null };
-function catOk(X, Y) { const c = (S.MAPS.town.rows[Y] || '')[X]; return c === ',' || c === '_'; }
-function catStep(t, px, py) {
-  let c = CAT.s;
-  if (!c) { const L = []; S.MAPS.town.rows.forEach((r, Y) => { for (let X = 0; X < r.length; X++) if (catOk(X, Y) && Math.abs(X - 14) + Math.abs(Y - 15) > 4) L.push([X, Y]); });
-    const p = L[Math.random() * L.length | 0]; c = CAT.s = { fx: p[0], fy: p[1], tx: p[0], ty: p[1], x: p[0], y: p[1], d: 'd', t0: t, dur: 1, rest: t + 1200, look: 'd' }; }
-  if (t - c.t0 > 8000 && c.rest < t) { c.t0 = t - c.dur; }   // Tab war im Hintergrund
-  const k = Math.min(1, (t - c.t0) / c.dur); c.x = c.fx + (c.tx - c.fx) * k; c.y = c.fy + (c.ty - c.fy) * k;
-  if (k < 1 || t < c.rest) return c;
-  c.fx = c.x = c.tx; c.fy = c.y = c.ty;
-  if (Math.random() < 0.07) { c.rest = t + 2500 + Math.random() * 6000; c.look = Math.random() < 0.6 ? 'd' : c.d; return c; }   // Pause
-  const D = { d: [0, 1], u: [0, -1], l: [-1, 0], r: [1, 0] }, back = { d: 'u', u: 'd', l: 'r', r: 'l' };
-  let opts = [];
-  for (const [n, [ax, ay]] of Object.entries(D)) { const nx = c.tx + ax, ny = c.ty + ay; if (!catOk(nx, ny) || (nx === px && ny === py)) continue; opts.push(...Array(n === c.d ? 5 : n === back[c.d] ? 0 : 2).fill(n)); }
-  if (!opts.length) for (const [n, [ax, ay]] of Object.entries(D)) if (catOk(c.tx + ax, c.ty + ay) && !(c.tx + ax === px && c.ty + ay === py)) opts.push(n);
-  if (!opts.length) { c.rest = t + 800; return c; }
-  const n = opts[Math.random() * opts.length | 0]; c.d = n; c.tx += D[n][0]; c.ty += D[n][1]; c.t0 = t; c.dur = 620; c.rest = 0; c.look = n;
-  return c;
+function catSet(m, jump) {
+  const now = performance.now(), c = CAT.s;
+  if (!c || jump || Math.abs(c.tx - m.x) + Math.abs(c.ty - m.y) > 1) { CAT.s = { fx: m.x, fy: m.y, tx: m.x, ty: m.y, x: m.x, y: m.y, d: m.d, look: m.d, t0: now, dur: 1 }; return; }
+  const k = Math.min(1, (now - c.t0) / c.dur); c.fx = c.fx + (c.tx - c.fx) * k; c.fy = c.fy + (c.ty - c.fy) * k;
+  c.tx = m.x; c.ty = m.y; c.d = m.d; c.look = m.d; c.t0 = now; c.dur = m.s ? 1 : 600;
 }
+function catStep(t) {
+  const c = CAT.s; if (!c) return null; const k = Math.min(1, (t - c.t0) / c.dur);
+  c.x = c.fx + (c.tx - c.fx) * k; c.y = c.fy + (c.ty - c.fy) * k; return c;
+}
+function catAt(X, Y) { const c = CAT.s; return mapId === 'town' && c && ((c.tx === X && c.ty === Y) || (Math.round(c.x) === X && Math.round(c.y) === Y)); }
+function meow() { const c = CAT.s; if (c && performance.now() - c.t0 >= c.dur) { c.look = 'd'; } showDlg('Meow!'); }
 function drawCat(c, ox, oy, t) {
   const s = HD.katze; hdLoad('katze'); if (!s.ok) return;
-  const X = c.x * TS + ox + 8, Y = c.y * TS + oy + 14.5, walking = t - c.t0 < c.dur;
+  const X = c.x * TS + ox + 8, Y = c.y * TS + oy + 14.5, walking = t - c.t0 < c.dur && (c.fx !== c.tx || c.fy !== c.ty);
   x.fillStyle = '#0003'; x.beginPath(); x.ellipse(X, Y - 0.3, c.d === 'l' || c.d === 'r' ? 5.5 : 3.6, 1.4, 0, 0, 7); x.fill();
   const dir = walking ? c.d : c.look;
   if (walking) hdDraw(x, s, 'walk_' + (dir === 'l' ? 'r' : dir), Math.floor((t - c.t0) / 155), X, Y, 1, dir === 'l');

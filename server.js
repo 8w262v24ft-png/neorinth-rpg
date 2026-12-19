@@ -212,6 +212,7 @@ function dropSign(addr) {   // offene Zahlung verwerfen; bei Briefen die reservi
   pendingSign.delete(addr); if (ps.req.kind === 'mail') engine.refund(db.heroes[ps.hero], ps.req);
 }
 setInterval(() => { const now = Date.now(); for (const [a, ps] of pendingSign) if (ps.exp < now) dropSign(a); }, 30000);
+setInterval(() => engine.catTick(), 620);   // Katze in Elmsfeld
 setInterval(() => engine.postSweep(), 3600e3); setTimeout(() => engine.postSweep(), 10e3);   // Briefe nach 30 Tagen zurück
 async function startCharge(p, req) {
   const addr = p.id, toast = text => engine.tx(p, { t: 'toast', text });

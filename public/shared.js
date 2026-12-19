@@ -376,6 +376,7 @@ S.ENC = {
 
 S.tile = (m, x, y) => { const r = S.MAPS[m] && S.MAPS[m].rows[y]; return r ? r[x] : undefined; };
 const SOLID = new Set('T~^#RHFcISWNQCLbktaoPG'.split(''));
+S.catOk = (X, Y) => { const c = (S.MAPS.town.rows[Y] || '')[X]; return c === ',' || c === '_'; };   // Katze: nur Wege und Platz
 S.walk = (m, x, y, f, blk) => {
   const ch = S.tile(m, x, y);
   if (ch === undefined) return false;
@@ -449,7 +450,7 @@ class Engine {
       mb: 3, last: 0, safe: 4, lastChat: 0, blk: null, ui: null };
     if (p.map === 'dun') p.blk = acc.flags.plate ? [14, 9] : S.BLOCK_START.slice();
     this.P.set(id, p);
-    this.tx(p, { t: 'init', id, me: this.me(p), m: p.map, x: p.x, y: p.y, d: p.d, blk: p.blk, players: this.others(p) });
+    this.tx(p, { t: 'init', id, me: this.me(p), m: p.map, x: p.x, y: p.y, d: p.d, blk: p.blk, players: this.others(p), cat: p.map === 'town' ? this.catPub() : undefined });
     this.bmap(p.map, { t: 'pj', p: this.pub(p) }, id);
     this.explore(p, true);
     if (acc.inn) this.gbChanged();
@@ -479,6 +480,24 @@ class Engine {
 
   // ---- Bewegung & Welt ----
   posMsg(p) { return { t: 'pos', x: p.x, y: p.y, d: p.d, blk: p.blk }; }
+  // Katze in Elmsfeld: Server steuert sie, alle sehen sie an derselben Stelle (catTick alle 620 ms)
+  catPub() { this.catInit(); const c = this.cat; return { x: c.x, y: c.y, d: c.d, s: c.s }; }
+  catInit() {
+    if (this.cat) return; const L = [];
+    S.MAPS.town.rows.forEach((r, Y) => { for (let X = 0; X < r.length; X++) if (S.catOk(X, Y) && Math.abs(X - 14) + Math.abs(Y - 15) > 4) L.push([X, Y]); });
+    const q = L[Math.floor(this.rand() * L.length) % L.length]; this.cat = { x: q[0], y: q[1], d: 'd', s: 1, rest: this.now() + 1500 };
+  }
+  catTick() {
+    this.catInit(); const c = this.cat, now = this.now(); if (now < c.rest) return;
+    const send = () => this.bmap('town', { t: 'cat', ...this.catPub() });
+    if (!c.s && this.rand() < 0.07) { c.s = 1; c.d = this.rand() < 0.6 ? 'd' : c.d; c.rest = now + 2500 + this.rand() * 6000; return send(); }   // hinsetzen
+    const occ = new Set(); for (const q of this.P.values()) if (q.in && q.map === 'town') occ.add(q.x + ',' + q.y);
+    const D = S.DIRS, back = { d: 'u', u: 'd', l: 'r', r: 'l' }, free = n => S.catOk(c.x + D[n][0], c.y + D[n][1]) && !occ.has((c.x + D[n][0]) + ',' + (c.y + D[n][1]));
+    let opts = []; for (const n of 'udlr') if (free(n)) opts.push(...Array(c.s ? 2 : n === c.d ? 5 : n === back[c.d] ? 0 : 2).fill(n));
+    if (!opts.length) for (const n of 'udlr') if (free(n)) opts.push(n);
+    if (!opts.length) { c.rest = now + 800; if (!c.s) { c.s = 1; send(); } return; }
+    const n = pick(this.rand, opts); c.x += D[n][0]; c.y += D[n][1]; c.d = n; c.s = 0; c.rest = 0; send();
+  }
   on_move(p, m) {
     if (!S.DIRS[m.d]) return;
     if (this.busy(p)) return this.tx(p, this.posMsg(p));
@@ -488,6 +507,7 @@ class Engine {
     p.mb -= 1; p.ui = null; p.d = m.d;
     if (S.isHome(p.map) && !this.mayStay(p)) return this.evict(p, 'Du gehst hinaus in den Flur.');
     const f = p.acc.flags, r = S.step(p.map, p.x, p.y, m.d, f, p.blk);
+    if (r.ok && p.map === 'town' && this.cat && r.x === this.cat.x && r.y === this.cat.y) { this.tx(p, this.posMsg(p)); this.bmap(p.map, { t: 'pm', id: p.id, x: p.x, y: p.y, d: p.d }, p.id); return this.tx(p, { t: 'dlg', text: 'Meow!' }); }   // Katze im Weg
     if (!r.ok) {
       this.bmap(p.map, { t: 'pm', id: p.id, x: p.x, y: p.y, d: p.d }, p.id);
       if (r.bump) this.bump(p, r.bump[0], r.bump[1]);
@@ -535,7 +555,7 @@ class Engine {
     this.explore(p);
     { const rg = S.REGION(p.map); if (!(p.acc.seen || (p.acc.seen = [])).includes(rg)) { p.acc.seen.push(rg); this.tx(p, { t: 'toast', text: 'Neues Gebiet entdeckt: ' + S.REGION_NAME[rg] }); this.tx(p, { t: 'me', me: this.me(p) }); } }
     p.blk = p.map === 'dun' ? (p.acc.flags.plate ? [14, 9] : S.BLOCK_START.slice()) : null;
-    this.tx(p, { t: 'map', m: p.map, x: p.x, y: p.y, d: p.d, blk: p.blk, players: this.others(p) });
+    this.tx(p, { t: 'map', m: p.map, x: p.x, y: p.y, d: p.d, blk: p.blk, players: this.others(p), cat: p.map === 'town' ? this.catPub() : undefined });
     this.bmap(p.map, { t: 'pj', p: this.pub(p) }, p.id);
     if (S.isHome(old) && old !== p.map && S.homeOwner(old) === p.acc.name) this.ownerLeft(p, old);
     if (p.map === S.myHome(p.acc) && !p.roomHint) { p.roomHint = 1; this.tx(p, { t: 'toast', text: 'Dein Zimmer. Im Menü unter »Mein Zimmer« lädst du Gäste ein.' }); }
