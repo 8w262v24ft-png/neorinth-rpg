@@ -1282,7 +1282,11 @@ function openWorldMap() {
   const reg = S.REGION(mapId), seen = (me && me.seen) || ['hirschental'];
   el.querySelector('#wmTxt').textContent = 'Du bist hier: ' + S.mapName(mapId) + (S.mapName(mapId) !== S.REGION_NAME[reg] ? ' · ' + S.REGION_NAME[reg] : '');
   const fog = document.createElement('canvas'); fog.width = 512; fog.height = 768;
-  { const f = fog.getContext('2d'); f.fillStyle = 'rgba(8,12,26,0.78)'; f.fillRect(0, 0, 512, 768); f.globalCompositeOperation = 'destination-out';
+  { const f = fog.getContext('2d'); f.fillStyle = '#0b1020'; f.fillRect(0, 0, 512, 768);   // undurchsichtiger Nebel: nichts Unentdecktes erkennbar
+    let sd = 99; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 70; i++) { const x0 = rnd() * 512, y0 = rnd() * 768, r0 = 30 + rnd() * 70, g0 = f.createRadialGradient(x0, y0, 0, x0, y0, r0);
+      g0.addColorStop(0, `rgba(70,86,120,${0.10 + rnd() * 0.12})`); g0.addColorStop(1, 'rgba(70,86,120,0)'); f.fillStyle = g0; f.fillRect(x0 - r0, y0 - r0, r0 * 2, r0 * 2); }
+    f.globalCompositeOperation = 'destination-out';
     for (const k of seen) { const r = WREG[k]; if (!r) continue; f.save(); f.translate(r.x / 2, r.y / 2); f.scale(r.rx / r.ry, 1);
       const g = f.createRadialGradient(0, 0, r.ry * 0.3, 0, 0, r.ry / 2 * 1.15); g.addColorStop(0, '#000'); g.addColorStop(0.75, '#000'); g.addColorStop(1, '#0000');
       f.fillStyle = g; f.beginPath(); f.arc(0, 0, r.ry / 2 * 1.15, 0, 7); f.fill(); f.restore(); } }
