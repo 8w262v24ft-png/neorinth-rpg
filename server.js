@@ -376,6 +376,8 @@ function gmExec(actor, cmd, args) {   // actor = Adresse; Ergebnis { ok, text }
 // db.tickets: [{ id, addr, hero, cat, subj, st: 'open'|'work'|'done', by, at, upd, where, msgs: [{ s: 0|1, n, t, at }], uP, uS }]
 // uP = ungelesen für den Spieler (Antwort vom Team), uS = ungelesen fürs Team. Erledigte werden nach 30 Tagen gelöscht.
 db.tickets = db.tickets || []; db.tkSeq = db.tkSeq || 0;
+// einmalig (19.12.2026): Test-Tickets des Besitzers aus der Einführung entfernen
+if (!db.tkPurge1) { const n = db.tickets.length; db.tickets = []; db.tkSeq = 0; db.tkPurge1 = 1; dirty = true; console.log('Test-Tickets entfernt: ' + n); }
 const TK_CAT = { bug: 'Fehler im Spiel', pay: 'Wallet / Zahlung', player: 'Spieler melden', acct: 'Konto / Held', ask: 'Frage', other: 'Sonstiges' };
 const TK_ST = { open: 'offen', work: 'in Bearbeitung', done: 'erledigt' };
 const tkClean = (t, n) => String(t || '').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '').trim().slice(0, n);
@@ -441,6 +443,10 @@ function tkDo(actor, m) {
       const c = byId.get(t.addr); if (c && m.st === 'done') c.send({ t: 'toast', text: '🎫 Dein Ticket #' + t.id + ' wurde als erledigt markiert.' }); tkPlayerPush(t);
       for (const [a2, c2] of byId) if (lvOf(a2)) c2.send({ t: 'tkcount', open: tkOpenCount() });
       return { ok: true, text: 'Ticket #' + t.id + ': ' + TK_ST[m.st], cur: tkView(t, true) }; }
+    case 'del': { if (lvOf(actor) < 2) return { ok: false, text: 'Löschen dürfen nur Admins.' }; const i = db.tickets.findIndex(t => t.id === +m.id); if (i < 0) return { ok: false, text: 'Ticket nicht gefunden.' };
+      const t = db.tickets[i]; db.tickets.splice(i, 1); dirty = true; save(); audit(actor, 'ticket', '#' + t.id + ' gelöscht', { ok: true }); tkPlayerPush(t);
+      for (const [a2, c2] of byId) if (lvOf(a2)) c2.send({ t: 'tkcount', open: tkOpenCount() });
+      return { ok: true, text: 'Ticket #' + t.id + ' gelöscht.', deleted: 1 }; }
     case 'take': { if (!staff) break; const t = find(m.id); if (!t) return { ok: false, text: 'Ticket nicht gefunden.' };
       t.by = actor; if (t.st === 'open') t.st = 'work'; t.upd = now; dirty = true; return { ok: true, text: 'Du bearbeitest Ticket #' + t.id + '.', cur: tkView(t, true) }; }
   }

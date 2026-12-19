@@ -1223,6 +1223,7 @@ const ACTIONS = {
   tkst: v => { const [id, st] = v.split('|'); tkSend({ a: 'status', id: +id, st }); },
   tktake: v => tkSend({ a: 'take', id: +v }),
   tkhin: v => gmSend('hin', v),
+  tkdel: v => showModal('Ticket #' + v + ' endgültig löschen?', [['Löschen', () => { closeModal(); tkSend({ a: 'del', id: +v }); }], ['Abbrechen', closeModal]]),
   gmdo: (v) => { const [cmd, ...a] = v.split('|'); gmSend(cmd, a.join(' ')); },
   gmrole: () => { const w = $('gmWho').value.trim(), r = $('gmRole').value; if (w) gmSend('rolle', w + ' ' + r); },
   gmsay: () => { const t = $('gmSay').value.trim(); if (t) gmSend('ansage', t); },
@@ -1305,6 +1306,7 @@ function onTk(m) {
   if (!m.ok && m.text && !m.cur && !m.list) { if (panelKind && panelKind.startsWith('tk')) { const i = $('tkInfo'); if (i) i.textContent = m.text; else toast(m.text); } else toast(m.text); return; }
   if (m.a === 'mine') return openTkList(m.list);
   if (m.a === 'all') { tkOpenN = m.open; return openTkAll(m.list); }
+  if (m.a === 'del' && m.ok) return tkSend({ a: 'all', f: tkFilter });
   if (m.cur) return openTkView(m.cur);
 }
 function openTkList(list) {
@@ -1327,7 +1329,7 @@ function openTkView(t) {
     : `<div class="mini">${esc(t.cat)} · eröffnet ${tkDate(t.at)}</div>`;
   const msgs = t.msgs.map(x => `<div style="margin:calc(var(--u)*1.5) 0;padding:calc(var(--u)*2) calc(var(--u)*3);border-radius:calc(var(--u)*2);background:${x.s ? '#e0bc7022' : '#ffffff10'};border-left:calc(var(--u)*.8) solid ${x.s ? '#e0bc70' : '#8aa0e0'}">
     <div class="mini"><b style="color:${x.s ? 'var(--gold)' : 'var(--ink)'}">${esc(x.n)}</b> · ${tkDate(x.at)}</div><div style="white-space:pre-wrap;word-break:break-word;user-select:text;-webkit-user-select:text">${esc(x.t)}</div></div>`).join('');
-  const sb = staff ? `<div class="row gmb" style="justify-content:flex-start!important">${t.st !== 'work' ? `<button data-a="tkst" data-v="${t.id}|work">In Bearbeitung</button>` : ''}${t.st !== 'done' ? `<button data-a="tkst" data-v="${t.id}|done">Erledigt</button>` : `<button data-a="tkst" data-v="${t.id}|open">Wieder öffnen</button>`}<button data-a="tktake" data-v="${t.id}">Übernehmen</button>${t.online ? `<button data-a="tkhin" data-v="${esc(t.hero)}">Hin</button>` : ''}</div>` : '';
+  const sb = staff ? `<div class="row gmb" style="justify-content:flex-start!important">${t.st !== 'work' ? `<button data-a="tkst" data-v="${t.id}|work">In Bearbeitung</button>` : ''}${t.st !== 'done' ? `<button data-a="tkst" data-v="${t.id}|done">Erledigt</button>` : `<button data-a="tkst" data-v="${t.id}|open">Wieder öffnen</button>`}<button data-a="tktake" data-v="${t.id}">Übernehmen</button>${t.online ? `<button data-a="tkhin" data-v="${esc(t.hero)}">Hin</button>` : ''}${myRole === 'owner' || myRole === 'admin' ? `<button data-a="tkdel" data-v="${t.id}">Löschen</button>` : ''}</div>` : '';
   panel('Ticket #' + t.id + ' · ' + t.subj, `${head}<div>${tkBadge(t)}</div>${sb}${msgs}
     <textarea id="tkRe" maxlength="1000" rows="3" placeholder="${staff ? 'Antwort an ' + esc(t.hero) : 'Nachricht an das Team'}"></textarea>
     <p class="mini" id="tkInfo" style="color:var(--gold)">${esc(tkInfo)}</p>`,

@@ -132,11 +132,12 @@ async function tkLoad() {
 function tkShow(t) {
   tkSel = t.id; const v = $('tkview'); v.classList.remove('hidden');
   v.innerHTML = `<div class="row"><span><b>#${t.id} ${esc(t.subj)}</b> <span class="${tkCol(t.st)}">${esc(t.stn)}</span><br><span class="mini">${esc(t.cat)} · ${esc(t.hero)}${t.online ? ' (online)' : ''}${t.where ? ' · ' + esc(t.where) : ''}${t.by ? ' · bearbeitet von ' + esc(t.by) : ''}</span><br><span class="addr">${esc(t.addr)}</span></span>
-    <span class="btns">${t.st !== 'work' ? `<button data-st="work">In Bearbeitung</button>` : ''}${t.st !== 'done' ? `<button data-st="done">Erledigt</button>` : `<button data-st="open">Wieder öffnen</button>`}<button data-take="1">Übernehmen</button></span></div>` +
+    <span class="btns">${t.st !== 'work' ? `<button data-st="work">In Bearbeitung</button>` : ''}${t.st !== 'done' ? `<button data-st="done">Erledigt</button>` : `<button data-st="open">Wieder öffnen</button>`}<button data-take="1">Übernehmen</button>${st.me.role !== 'gm' ? '<button data-del="1" class="warn">Löschen</button>' : ''}</span></div>` +
     t.msgs.map(m => `<div style="margin:8px 0;padding:8px 10px;border-radius:6px;background:${m.s ? '#3a3010' : '#22205a'};border-left:3px solid ${m.s ? '#e8c25a' : '#8a86d6'}"><div class="mini"><b>${esc(m.n)}</b> · ${tkD(m.at)}</div><div style="white-space:pre-wrap;word-break:break-word">${esc(m.t)}</div></div>`).join('') +
     `<div class="form"><textarea id="tkRe" rows="3" maxlength="1000" placeholder="Antwort an ${esc(t.hero)}" style="flex:1 1 100%;background:#0f0d33;color:var(--txt);border:1px solid var(--line);border-radius:4px;padding:8px;font:inherit"></textarea><button id="tkSendB" class="gold">Antworten</button></div>`;
   $('tkSendB').onclick = async () => { const text = $('tkRe').value.trim(); if (!text) return; const r = await tk({ a: 'reply', id: t.id, text }); if (!r.ok) return flash(r.text, false); tkShow(r.cur); tkLoad(); };
   v.querySelectorAll('[data-st]').forEach(b => b.onclick = async () => { const r = await tk({ a: 'status', id: t.id, st: b.dataset.st }); flash(r.text, r.ok); if (r.cur) tkShow(r.cur); tkLoad(); });
+  const dl = v.querySelector('[data-del]'); if (dl) dl.onclick = async () => { if (!confirm('Ticket #' + t.id + ' endgültig löschen?')) return; const r = await tk({ a: 'del', id: t.id }); flash(r.text, r.ok); v.classList.add('hidden'); tkLoad(); };
   v.querySelector('[data-take]').onclick = async () => { const r = await tk({ a: 'take', id: t.id }); flash(r.text, r.ok); if (r.cur) tkShow(r.cur); tkLoad(); };
 }
 $('tklist').addEventListener('click', async e => { const r0 = e.target.closest('[data-tk]'); if (!r0) return; const r = await tk({ a: 'get', id: +r0.dataset.tk }); if (r.cur) { tkShow(r.cur); tkLoad(); } });
