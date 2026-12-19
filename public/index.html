@@ -235,10 +235,10 @@ function fit() {
   const ww = innerWidth, wh = innerHeight, asp = ww / wh;
   wide = asp >= 1.05;
   if (wide) { H = 224; W = Math.max(300, Math.min(520, Math.round(H * asp))); }
-  else { W = 180; H = Math.max(280, Math.min(400, Math.round(W / asp))); }
+  else { W = 159; H = Math.max(248, Math.min(354, Math.round(W / asp))); }   // Handy: Spielwelt ca. 13 % näher (früher 180 breit)
   const sc = Math.min(ww / W, wh / H);
   G.style.width = Math.floor(W * sc) + 'px'; G.style.height = Math.floor(H * sc) + 'px';
-  G.style.setProperty('--u', (wide ? sc * 0.72 : sc) + 'px');
+  G.style.setProperty('--u', (wide ? sc * 0.72 : sc * W / 180) + 'px');   // Fenster und Knöpfe bleiben gleich gross
   G.classList.toggle('wide', wide);
   SC = Math.max(3, Math.min(8, Math.round(sc * (devicePixelRatio || 1))));   // volle Bildschirmschärfe
   cv.width = W * SC; cv.height = H * SC;
