@@ -21,3 +21,8 @@ Umrechnung Spielkarte → Kartenbild: `S.wmPos` (shared.js), Gebiete in `WREG` (
 
 Je neues Gebiet: Karte, 3–4 Monster (`S.MON`, `drawMon` oder Bilder), `S.ENC`, Truhen, `S.REGION`/`REGION_NAME`/`REGION_LABEL`, Orte in `S.PLACES`,
 Umrechnung in `S.wmPos`, Fläche in `WREG`. Grafik-KI: Häuser, Innenräume (Raster-Vorlage), NPC-Sheets 4x4 auf Grün.
+
+## Später: Welt Mythrandia
+Weltkarte aller Kontinente (Original `/home/claude/mage/welt/mythrandia_weltkarte.png`, 1536x1024): Aurevar (Nordwesten), Thaleryn (Norden),
+Lunareth (Osten), Kharuven (Süden), Veyrath (Südwesten), Inselgruppe Seleneis (Mitte); Meere: Meer der Ewigkeit, Westmeer, Sternenozean, Südmeer.
+Idee für später: als oberste Ebene der Weltkarte (Welt → Kontinent → Gebiet → Ortskarte), unentdeckte Kontinente im Nebel, Reisen per Schiff.
