@@ -194,50 +194,6 @@ const DUN = [
   '#________###########_________#',
   '####1#########################',
 ];
-function genOver() {
-  const w = 40, h = 30, g = [];
-  let s = 1234567;
-  const r = () => { s = (s * 1103515245 + 12345) & 0x7fffffff; return s / 0x7fffffff; };
-  for (let y = 0; y < h; y++) g.push(new Array(w).fill('.'));
-  const L = []; for (let i = 0; i < 144; i++) L.push(r());
-  const nz = (x, y) => {
-    const u = x / 4, v = y / 4, i = u | 0, j = v | 0, fu = u - i, fv = v - j;
-    const q = (a, b) => L[(b % 12) * 12 + (a % 12)];
-    return (q(i, j) * (1 - fu) + q(i + 1, j) * fu) * (1 - fv) + (q(i, j + 1) * (1 - fu) + q(i + 1, j + 1) * fu) * fv;
-  };
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    if (nz(x, y) > 0.62) g[y][x] = 'T'; else if (r() < 0.05) g[y][x] = 'f';
-  }
-  for (let y = 0; y < 12; y++) for (let x = 25; x < w; x++) {
-    const d = Math.hypot(x - 33, (y - 4) * 1.3);
-    if (d > 2 && d < 8 && r() < 0.85) g[y][x] = '^';
-  }
-  for (let y = 0; y < h; y++) { const cx = Math.round(19 + Math.sin(y * 0.35) * 2.5); g[y][cx] = '~'; g[y][cx + 1] = '~'; }
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++)
-    if (x < 1 || y < 1 || x > w - 2 || y > h - 2) g[y][x] = (y < 12 && x > 24) ? '^' : 'T';
-  const set = (x, y, ch) => {
-    const c = g[y][x];
-    if (c === 'Z' || c === 'Y' || c === 'C') return;
-    g[y][x] = c === '~' || c === '=' ? '=' : ch;
-  };
-  const carve = (pts, ch) => {
-    for (let i = 1; i < pts.length; i++) {
-      let [x, y] = pts[i - 1]; const [x2, y2] = pts[i];
-      set(x, y, ch);
-      while (x !== x2) { x += Math.sign(x2 - x); set(x, y, ch); }
-      while (y !== y2) { y += Math.sign(y2 - y); set(x, y, ch); }
-    }
-  };
-  for (const [x, y] of [[5, 21], [6, 21], [5, 22], [6, 22]]) g[y][x] = 'Z';
-  for (let y = 19; y < 25; y++) for (let x = 3; x < 9; x++) if (g[y][x] !== 'Z' && g[y][x] !== '~') g[y][x] = (x === 6 && y > 22) ? ',' : '.';
-  g[4][33] = 'Y';
-  carve([[6, 23], [6, 25], [14, 25], [14, 16], [27, 16], [27, 9], [33, 9], [33, 5]], ',');
-  carve([[14, 16], [11, 16], [11, 9]], '.');
-  carve([[27, 16], [27, 24], [29, 24]], '.');
-  carve([[11, 16], [1, 16]], ','); g[16][0] = '<';   // Weg nach Westen in den Smaragdforst
-  g[8][11] = 'C'; g[24][30] = 'C';
-  return g.map(row => row.join(''));
-}
 function genHain() {   // Smaragdforst: dichter Wald westlich des Hirschentals, Bach mit Brücken, Lichtungen mit Truhen
   const w = 40, h = 30, g = [];
   let s = 7654321;
@@ -263,10 +219,52 @@ function genHain() {   // Smaragdforst: dichter Wald westlich des Hirschentals, 
   g[15][39] = '>'; g[10][9] = 'C'; g[24][33] = 'C'; g[3][34] = 'C';
   return g.map(row => row.join(''));
 }
+const OVER = [   // erzeugt von tools/over_layout.py (nach der Gebietskarte Hirschental)
+  'TTTTTTTTTTTTTTTTTTTTTT^^^^^^^~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^',
+  'TTTTTTTTTTTTTTTTTTTTTT^^^^^^~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^',
+  'TTTTTTTTTTTTTTTTTTTTTT^^^..~~~^^^^^^^^.^^^^^^^^^^^^^^^^^^^^^',
+  'TTTTTTTTTTTTTTTTTTTTTT^....~~^^^^.^^fT.^^^^^^^^^^^^^^^^^^^^^',
+  'TTTTTTTTTTTTTTTTTTTTT.TT.T~~^^^^^.....^^^^^.^^^^^^^^^^^^^^^^',
+  'TTTTTTTTTTTTTTTTTTT..T..T~~~^...TTT...^^^^^..^^^^^^^^^^^^^^^',
+  'TTTTTTTTTTTTTTTTTTT.....~~~T........TTf^^.T.^^^^.^^^^^^^^^^^',
+  'TTTTTTTTTTTTTTTTTT.....f~~......TT.TT..T.~~~~^^..^^^^^^^^^^^',
+  'TTTTTTTTTTTTTTT.T....T.~~~T......TTTTT...~~~~.ff^^^..^^^^^^^',
+  'TTTTTTTTTTTTTTT.......~~~..,,,,,,,,,,,,,........^^...^^^^^^^',
+  'TTTTTTTTTTTTT....V....~=,,,,,....ff.www,,,.f........TT^^^^^^',
+  'TTTTTTTTTTTTT...,,,,,,==....,f......wwww.,,.........TT^^^^^^',
+  'TTTTTTTTTTTTT.T,,....~~~T...U.......ww,,,,,.....f..T.^^^^^^^',
+  'TTTTTTTTTTTT.T.,....~~T...........,,,,,T.,V........^^^^^^^^^',
+  'TT<,,,TTTTT.T..,...~~~..........f,,.....ww,wwww...^^^^^^^^^^',
+  'TTTTT,,....C.T,,f.~~~..f....T...,,......ww,,www..^^^^^^^^^^^',
+  'TTTTTT.,f.T.TT,..~~~..........,,,......Twww,www..^^^^^^^^^^^',
+  'TTTTTT.,T.TT..,..~~T.........,,f.fT.T......,..T..^^^^^^^^^^^',
+  'TTTTT..Of....,,.~~T....T.f..,,.TTTTTTTTT...,,.T^^^^^^^^^^^^^',
+  'TTTTTT.,..T..,..~~..^^T...f,,.TTTT.TT....TTT,TT^^^^^^^^^^^^^',
+  'TTT....,,....,..~~f.~~.....,fTTTT.TT.TTTTT..Y..TTT.^^^^^^^^^',
+  'TTTTTT.T,,...,..~~~.~~,T..,,.TTT.C..TTTT....,.^^^^^^^^^^^^^^',
+  'TTTTTTTTT,.f~,,..~~~..,,,,,...TTT.TTTTTT.f.,,...TT^^^^^^^^^^',
+  'TTTTTTTT.,.~~~,...~~~....,....TTT.TT~~~~~~~=~....^^^^^^^^^^^',
+  'TTTTTTT..,,.~.,..f.~~~...,.......=~~~T.....,...^^^^^^^^^^^^^',
+  'TTTTTTT...,,..,,..f.~~~..,..TT~~~...T...,,,,...^^^^^^^^^^^^^',
+  'TTTTTTT...T,.T.,f....~~~.,..~~~........,,....f.T^^^^^^^^^^^^',
+  'TTTTTTTT...,,..,......~~T,~~~.T......,,,wwwwwf...^^^^^^^^^^^',
+  'TTTTTTTT....,,,ZZ.....~~~=~..Vf...,,,,.wwwwww..^^^^^^^^^^^^^',
+  'TTTTTTTT......fZZ,,,,,,==,,,,,,,,,w....wwwwww.^^^^^^^^^^^^^^',
+  'TTTTTTT.TTTTTTT.,,.....~~T..w,wwwww......wwww^^^^^^^^^^^^^^^',
+  'TTTTTT.TTTTTTTT..,,A...~~~TTT,,TT...TTTT.www^^^^^^^^^^^^^^^^',
+  'TTTTTT..TTTT.TT.........~~TT..,..........^^^^^^^^^^^^^^^^^^^',
+  'TTTTT..TTT..T.T.........~~....K.......T^^^^^^^^^^^^^^^^^^^^^',
+  'TTTTTTTTTTTTT.Tf....T..T~~TTT...TT.TTTTTTTTTTTTTTTTTTTTTTTTT',
+  'TTTTTTTTTTTTTTTTTTTTTTTT~~TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT',
+  'TTTTTTTTTTTTTTTTTTTTTTT~~~.TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT',
+  'TTTTTTTTTTTTTTTTTTTTTTT~~TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT',
+  'TTTTTTTTTTTTTTTTTTTTTTT~~TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT',
+  'TTTTTTTTTTTTTTTTTTTTTT~~~TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT',
+];
 const MAPS_ = {
   town: {
     name: 'Elmsfeld', rows: TOWN, enc: null,
-    exits: { '1': { m: 'over', x: 6, y: 23, d: 'd' }, '2': { m: 'inn', x: 5, y: 8, d: 'u' }, '3': { m: 'shop', x: 5, y: 8, d: 'u' },
+    exits: { '1': { m: 'over', x: 17, y: 29, d: 'r' }, '2': { m: 'inn', x: 5, y: 8, d: 'u' }, '3': { m: 'shop', x: 5, y: 8, d: 'u' },
       '4': { m: 'smith', x: 5, y: 8, d: 'u' }, '5': { m: 'house', x: 5, y: 7, d: 'u' }, '6': { m: 'church', x: 5, y: 7, d: 'u' } },
     talk: {
       '4,11': 'Die Wurzelhöhlen liegen im Osten unter dem alten Baum. Man sagt, ein Hebel öffne ihre Tore.',
@@ -275,9 +273,17 @@ const MAPS_ = {
     },
   },
   over: {
-    name: 'Hirschental', rows: genOver(), enc: 'over',
+    name: 'Hirschental', rows: OVER, enc: 'over',
     exits: { 'Z': { m: 'town', x: 14, y: 24, d: 'u' }, 'Y': { m: 'dun', x: 4, y: 18, d: 'u' }, '<': { m: 'hain', x: 38, y: 15, d: 'l' } },
-    talk: {},
+    talk: {   // Orte nach der Gebietskarte (noch nicht betretbar)
+      '17,10': 'Hohenfurt. Das Dorf an der Furt hat seine Tore noch geschlossen. Bald kannst du es besuchen.',
+      '42,13': 'Goldweide. Hinter dem Zaun wogen die Kornfelder. Das Dorf ist noch nicht zu betreten.',
+      '29,28': 'Mühlenfeld. Die Windmühle knarrt im Wind. Das Dorf ist noch nicht zu betreten.',
+      '7,18': 'Grenzwacht. Der alte Wachturm blickt nach Westen über den Smaragdforst.',
+      '28,12': 'Ruine Falkenruh. Zwischen den Mauerresten pfeift der Wind.',
+      '19,31': 'Florias Schrein. Ein stiller Ort, frische Blüten liegen auf dem Altar.',
+      '30,33': 'Die Hirschkrypta. Schwere Steine versperren den Eingang.',
+    },
   },
   inn: { name: 'Gasthaus »Zum Hirschen«', rows: INN, enc: null, exits: { '1': { m: 'town', x: 5, y: 8, d: 'd' }, '2': { m: 'inn2', x: 5, y: 3, d: 'u' } }, talk: {} },
   inn2: { name: 'Gasthaus · Obergeschoss', rows: INN2, enc: null, exits: { '1': { m: 'inn', x: 9, y: 4, d: 'd' }, '2': { m: 'room', x: 4, y: 4, d: 'u' } }, talk: {} },
@@ -289,12 +295,12 @@ const MAPS_ = {
     talk: { '6,5': 'Mein Mann ist mit der Karawane unterwegs. Nimm dir ruhig etwas aus der Truhe, du hast es nötiger.' } },
   hain: {
     name: 'Smaragdforst', rows: genHain(), enc: 'hain',
-    exits: { '>': { m: 'over', x: 1, y: 16, d: 'r' } },
+    exits: { '>': { m: 'over', x: 3, y: 14, d: 'r' } },
     talk: {},
   },
   dun: {
     name: 'Wurzelhöhlen', rows: DUN, enc: 'dun',
-    exits: { '1': { m: 'over', x: 33, y: 5, d: 'd' } },
+    exits: { '1': { m: 'over', x: 44, y: 21, d: 'd' } },
     talk: {},
   },
 };
@@ -320,7 +326,7 @@ S.REGION_NAME = { hirschental: 'Hirschental', smaragdforst: 'Smaragdforst' };
 // Sichtbar wird nur, wo man schon war (Umkreis 2 Zellen); Orte erscheinen, wenn man sehr nah war; Gebietsnamen beim Betreten.
 S.FOG = { w: 64, h: 96, cell: 16, r: 2 };
 S.wmPos = (m, x, y) => {
-  if (m === 'over') return { x: 544 + (x - 5.5) * 3.6, y: 611 + (y - 21.5) * 4.6 };
+  if (m === 'over') return { x: 544 + ((x + 0.5) * 25.6 - 380) * 0.115, y: 611 + ((y + 0.5) * 25.6 - 745) * 0.215 };   // Feld -> Gebietskarte -> Kontinent
   if (m === 'hain') return { x: 515 - (39 - x) * 3.4, y: 560 + (y - 15) * 3.6 };
   if (m === 'dun') return { x: 650, y: 525 };
   if (m === 'town') return { x: 544 + (x - 14) * 0.9, y: 611 + (y - 15) * 0.9 };
@@ -336,7 +342,7 @@ S.REGION_LABEL = { hirschental: [525, 548, 690, 580], smaragdforst: [392, 494, 5
 // Gebietskarten (eigene Bilder, mittlere Ebene der Weltkarte): Umrechnung, Orte mit Beschriftung, eigenes Erkundungsraster
 S.RMAPS = {
   hirschental: { w: 1536, h: 1024, cell: 32, r: 3, near: 70,
-    pos: (m, x, y) => m === 'over' ? { x: 392 + (x - 5.5) * 27, y: 740 + (y - 21.5) * 12 } : m === 'dun' ? { x: 1135, y: 530 }
+    pos: (m, x, y) => m === 'over' ? { x: (x + 0.5) * 25.6, y: (y + 0.5) * 25.6 } : m === 'dun' ? { x: 1135, y: 530 }
       : m === 'town' ? { x: 392 + (x - 14) * 2.5, y: 740 + (y - 15) * 2.5 } : S.REGION(m) === 'hirschental' && m !== 'hain' ? { x: 392, y: 740 } : null,
     places: [   // k = gemeinsamer Schlüssel mit S.PLACES (Kontinentkarte), b = Fläche der Beschriftung
       { k: 'hirschen', x: 380, y: 745, b: [300, 600, 560, 765] }, { k: 'muehlenfeld', x: 737, y: 745, b: [700, 670, 880, 765] },
@@ -355,8 +361,8 @@ S.fogHex = b => { let s = ''; for (const v of b) s += (v < 16 ? '0' : '') + v.to
 S.fogHas = (b, i) => !!(b[i >> 3] & (1 << (i & 7)));
 S.mapName = m => S.isHome(m) ? 'Zimmer von ' + S.homeOwner(m) : (S.MAPS[m] ? S.MAPS[m].name : '');
 S.CHESTS = {
-  'over:11,8': { gold: 60 },
-  'over:30,24': { items: { potion: 2 } },
+  'over:11,15': { gold: 60 },
+  'over:33,21': { items: { potion: 2 } },
   'dun:13,2': { items: { isword: 1 } },
   'dun:24,16': { items: { key: 1 } },
   'dun:7,4': { items: { ether: 2 } },
@@ -375,7 +381,7 @@ S.ENC = {
 };
 
 S.tile = (m, x, y) => { const r = S.MAPS[m] && S.MAPS[m].rows[y]; return r ? r[x] : undefined; };
-const SOLID = new Set('T~^#RHFcISWNQCLbktaoPG'.split(''));
+const SOLID = new Set('T~^#RHFcISWNQCLbktaoPGVUAOK'.split(''));
 S.catOk = (X, Y) => { const c = (S.MAPS.town.rows[Y] || '')[X]; return c === ',' || c === '_'; };   // Katze: nur Wege und Platz
 S.walk = (m, x, y, f, blk) => {
   const ch = S.tile(m, x, y);
@@ -541,10 +547,10 @@ class Engine {
     if (p.safe > 0) { p.safe--; return; }
     const ch = S.tile(p.map, p.x, p.y);
     let rate = 0;
-    if (M.enc === 'over' || M.enc === 'hain') rate = ch === ',' ? 0.035 : (ch === '.' || ch === 'f') ? 0.07 : 0;
+    if (M.enc === 'over' || M.enc === 'hain') rate = ch === ',' ? 0.035 : (ch === '.' || ch === 'f') ? 0.07 : ch === 'w' ? 0.05 : 0;
     else rate = ch === '_' ? 0.08 : 0;
     if (this.rand() >= rate) return;
-    const tab = M.enc === 'dun' ? S.ENC.dun : M.enc === 'hain' ? S.ENC.hain : p.x >= 18 ? S.ENC.overHard : S.ENC.overEasy;
+    const tab = M.enc === 'dun' ? S.ENC.dun : M.enc === 'hain' ? S.ENC.hain : p.x >= (p.map === 'over' ? 30 : 18) ? S.ENC.overHard : S.ENC.overEasy;
     this.startBattle(p, pick(this.rand, tab), false);
   }
   changeMap(p, to) {
@@ -589,6 +595,7 @@ class Engine {
     }
     if (ch === 'b' && S.isHome(p.map)) return this.sleep(p);
     if (ch === 'N' || ch === 'Q') return say(M.talk[k] || 'Schönes Wetter heute.');
+    if ('VUAOK'.includes(ch) && M.talk[k]) return say(M.talk[k]);   // Orte in der Aussenwelt
     if (ch === 'C') {
       const ck = p.map + ':' + k; f.chests = f.chests || {};
       if (f.chests[ck] || !S.CHESTS[ck]) return say('Die Truhe ist leer.');

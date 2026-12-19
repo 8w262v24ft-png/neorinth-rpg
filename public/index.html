@@ -375,6 +375,27 @@ function townIcon(q, X, Y, m) { grassTile(q, X, Y, m); const ox = S.tile(m, X - 
   q.save(); q.translate(-ox, -oy); R(q, 2, 7, 12, 8, '#ead9b0'); q.fillStyle = '#c4503c'; q.beginPath(); q.moveTo(0, 8); q.lineTo(8, 1); q.lineTo(16, 8); q.fill(); R(q, 6, 10, 4, 5, '#6b4626');
   R(q, 14, 9, 10, 7, '#ead9b0'); q.fillStyle = '#3c64c4'; q.beginPath(); q.moveTo(13, 10); q.lineTo(19, 4); q.lineTo(25, 10); q.fill(); q.restore(); }
 function caveTile(q, X, Y, m) { rockTile(q, X, Y, m); R(q, 0, 8, 16, 8, PAL.rock[0]); q.fillStyle = '#0a0812'; q.beginPath(); q.ellipse(8, 16, 6, 9, 0, Math.PI, 0); q.fill(); }
+// Orte der Aussenwelt (noch nicht betretbar): kleine Symbole wie auf der Gebietskarte
+function placeTile(q, X, Y, m, ch) {
+  grassTile(q, X, Y, m);
+  if (ch === 'V') {   // Dorf: zwei Häuser
+    R(q, 1, 8, 8, 7, '#ead9b0'); q.fillStyle = '#3c64c4'; q.beginPath(); q.moveTo(0, 9); q.lineTo(5, 3); q.lineTo(10, 9); q.fill(); R(q, 4, 11, 2, 4, '#6b4626');
+    R(q, 9, 10, 6, 5, '#ead9b0'); q.fillStyle = '#c4503c'; q.beginPath(); q.moveTo(8, 11); q.lineTo(12, 6); q.lineTo(16, 11); q.fill(); R(q, 11, 12, 2, 3, '#6b4626');
+  } else if (ch === 'O') {   // Wachturm
+    R(q, 5, 4, 6, 12, '#9a9488'); R(q, 5, 4, 2, 12, '#b8b2a4'); R(q, 4, 3, 8, 2, '#7a7468'); for (let i = 4; i < 12; i += 2) R(q, i, 1, 1, 2, '#7a7468');
+    R(q, 7, 7, 2, 3, '#2a2430'); q.fillStyle = '#c4503c'; q.beginPath(); q.moveTo(8, 0); q.lineTo(11, 1); q.lineTo(8, 2); q.fill();
+  } else if (ch === 'U') {   // Ruine
+    R(q, 1, 8, 4, 8, '#8a8478'); R(q, 1, 8, 1, 8, '#a8a294'); R(q, 7, 4, 3, 12, '#8a8478'); R(q, 7, 4, 1, 12, '#a8a294'); R(q, 12, 10, 3, 6, '#8a8478');
+    R(q, 0, 14, 16, 2, '#6a6458'); R(q, 4, 12, 3, 2, '#7a7468');
+  } else if (ch === 'A') {   // Schrein
+    R(q, 2, 13, 12, 3, '#c8c0b0'); R(q, 4, 6, 8, 7, '#ece6d6'); q.fillStyle = '#b8a878'; q.beginPath(); q.moveTo(2, 7); q.lineTo(8, 1); q.lineTo(14, 7); q.fill();
+    R(q, 7, 8, 2, 5, '#ffd86b'); R(q, 6, 9, 4, 1, '#ffd86b'); R(q, 0, 11, 2, 2, '#ff8fb0'); R(q, 14, 10, 2, 2, '#ff8fb0');
+  } else if (ch === 'K') caveTile(q, X, Y, m);
+}
+function wheatTile(q, X, Y, m) {   // Kornfeld
+  R(q, 0, 0, 16, 16, '#d8b850');
+  for (let r = 0; r < 4; r++) { R(q, 0, r * 4 + 3, 16, 1, '#b8943a'); for (let i = 0; i < 4; i++) R(q, ((i * 4 + r * 2 + X * 3) % 16), r * 4, 1, 3, '#f0d878'); }
+}
 function stairsTile(q, X, Y, m) { if (m === 'town') return pathTile(q, X, Y, m, { u: 1, d: 1, l: 1, r: 1 }); R(q, 0, 0, 16, 16, '#0d0b16'); for (let i = 0; i < 4; i++) R(q, 2, i * 4, 12, 2, '#3a3456'); }
 const INSIDE = new Set(['inn', 'inn2', 'room', 'shop', 'smith', 'house']);
 function woodTile(q, X, Y) {
@@ -446,6 +467,8 @@ function paintTile(q, m, X, Y, f) {
     case 'F': return fenceTile(q, X, Y, m);
     case 'Z': return townIcon(q, X, Y, m);
     case 'Y': return caveTile(q, X, Y, m);
+    case 'V': case 'U': case 'A': case 'O': case 'K': return placeTile(q, X, Y, m, ch);
+    case 'w': return wheatTile(q, X, Y, m);
     case '1': return stairsTile(q, X, Y, m);
     case 'p': floorTile(q, X, Y, m); R(q, 2, 2, 12, 12, '#3a3456'); R(q, 3, 3, 10, 10, f.plate ? '#ffd86b' : '#8a8478'); R(q, 3, 3, 10, 1, '#ffffff60'); return;
     case 'C': base(); { const open = f.chests && f.chests[m + ':' + X + ',' + Y];
@@ -937,7 +960,7 @@ function tryStep(d) {
 // ---- Laufen per Antippen (Wegsuche) und per Ziehen (Joystick) ----
 let route = [], mark = null, cam = { ox: 0, oy: 0 }, joy = null, hintShown = false;
 let sleepFx = 0;   // Gasthaus: Schlaf-Abblende
-const ACT_TILES = new Set('ISWNQCLDXghcPbG'.split(''));   // Antippen läuft hin und spricht an (P = Briefkasten)
+const ACT_TILES = new Set('ISWNQCLDXghcPbGVUAOK'.split(''));   // Antippen läuft hin und spricht an (P = Briefkasten)
 function findPath(tx, ty) {
   const M = S.MAPS[mapId], f = me.flags;
   if (!M || ty < 0 || ty >= M.rows.length || tx < 0 || tx >= M.rows[0].length) return null;
