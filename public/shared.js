@@ -150,11 +150,11 @@ const SMITH = [   // passt zum Bild sprites/schmiede_innen.jpg (Essen links, Amb
   '#kwwwwwwwk#',
   '#####1#####',
 ];
-const HOUSE = [
+const HOUSE = [   // passt zum Raumbild wohnhaus_innen (11x9): Rückwand Reihe 0-1, Bett (1,2-3), Regal (8,2), Truhe (9,2), Tisch auf Teppich (4,4), Regale (1,7)/(9,7)
+  '###########',
   '###########',
   '#bwwwwwwkC#',
   '#bwwwwwwww#',
-  '#wwwwwwwww#',
   '#wwwtwwwww#',
   '#wwwwwNwww#',
   '#wwwwwwwww#',
@@ -348,7 +348,7 @@ S.CHESTS = {
   'dun:13,2': { items: { isword: 1 } },
   'dun:24,16': { items: { key: 1 } },
   'dun:7,4': { items: { ether: 2 } },
-  'house:9,1': { items: { potion: 2 } },
+  'house:9,2': { items: { potion: 2 } },
   'hain:9,10': { gold: 120 },
   'hain:33,24': { items: { potion: 3, ether: 1 } },
   'hain:34,3': { items: { ether: 2 } },
