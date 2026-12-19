@@ -223,11 +223,11 @@ function genOver() {
   carve([[6, 23], [6, 25], [14, 25], [14, 16], [27, 16], [27, 9], [33, 9], [33, 5]], ',');
   carve([[14, 16], [11, 16], [11, 9]], '.');
   carve([[27, 16], [27, 24], [29, 24]], '.');
-  carve([[11, 16], [1, 16]], ','); g[16][0] = '<';   // Weg nach Westen in den Smaragdhain
+  carve([[11, 16], [1, 16]], ','); g[16][0] = '<';   // Weg nach Westen in den Smaragdforst
   g[8][11] = 'C'; g[24][30] = 'C';
   return g.map(row => row.join(''));
 }
-function genHain() {   // Smaragdhain: dichter Wald westlich des Hirschentals, Bach mit Brücken, Lichtungen mit Truhen
+function genHain() {   // Smaragdforst: dichter Wald westlich des Hirschentals, Bach mit Brücken, Lichtungen mit Truhen
   const w = 40, h = 30, g = [];
   let s = 7654321;
   const r = () => { s = (s * 1103515245 + 12345) & 0x7fffffff; return s / 0x7fffffff; };
@@ -254,7 +254,7 @@ function genHain() {   // Smaragdhain: dichter Wald westlich des Hirschentals, B
 }
 const MAPS_ = {
   town: {
-    name: 'Elmsfeld', rows: TOWN, enc: null,
+    name: 'Hirschen', rows: TOWN, enc: null,
     exits: { '1': { m: 'over', x: 6, y: 23, d: 'd' }, '2': { m: 'inn', x: 5, y: 8, d: 'u' }, '3': { m: 'shop', x: 5, y: 8, d: 'u' },
       '4': { m: 'smith', x: 5, y: 8, d: 'u' }, '5': { m: 'house', x: 5, y: 7, d: 'u' } },
     talk: {
@@ -276,7 +276,7 @@ const MAPS_ = {
   house: { name: 'Wohnhaus', rows: HOUSE, enc: null, exits: { '1': { m: 'town', x: 3, y: 21, d: 'd' } },
     talk: { '6,5': 'Mein Mann ist mit der Karawane unterwegs. Nimm dir ruhig etwas aus der Truhe, du hast es nötiger.' } },
   hain: {
-    name: 'Smaragdhain', rows: genHain(), enc: 'hain',
+    name: 'Smaragdforst', rows: genHain(), enc: 'hain',
     exits: { '>': { m: 'over', x: 1, y: 16, d: 'r' } },
     talk: {},
   },
@@ -289,7 +289,7 @@ const MAPS_ = {
 // Private Zimmer: jede Karte 'room#<Heldenname>' ist eine eigene Kopie der Vorlage 'room' (beliebig viele Mieter, keine Engpässe)
 S.isHome = m => typeof m === 'string' && m.startsWith('room#');
 // Gasthäuser: jedes hat sein Erdgeschoss (down), Obergeschoss mit Gästebuch (up) und eigene Zimmer 'room#<Gasthaus>#<Held>'
-S.INNS = { hirsch: { name: 'Gasthaus »Zum Hirschen«', town: 'Elmsfeld', down: 'inn', up: 'inn2' } };
+S.INNS = { hirsch: { name: 'Gasthaus »Zum Hirschen«', town: 'Hirschen', down: 'inn', up: 'inn2' } };
 S.home = (at, name) => 'room#' + at + '#' + name;
 S.homeOwner = m => { const q = m.split('#'); return q[q.length - 1]; };   // Heldennamen enthalten kein '#'
 S.homeInn = m => { const q = m.split('#'); return q.length > 2 && S.INNS[q[1]] ? q[1] : 'hirsch'; };
@@ -302,8 +302,28 @@ S.MAPS = new Proxy(MAPS_, {
   has: (t, k) => k in t || S.isHome(k),
 });
 // Weltkarte (Kontinent Aurevar): Region je Karte; besuchte Regionen merkt sich der Held (acc.seen)
-S.REGION = m => m === 'hain' ? 'smaragdhain' : 'hirschental';
-S.REGION_NAME = { hirschental: 'Hirschental', smaragdhain: 'Smaragdhain' };
+S.REGION = m => m === 'hain' ? 'smaragdforst' : 'hirschental';
+S.REGION_NAME = { hirschental: 'Hirschental', smaragdforst: 'Smaragdforst' };
+// Erkundung der Weltkarte: Raster aus 16-px-Zellen auf dem Kartenbild (1024x1536), als Hex-Bitfeld am Helden (acc.fog).
+// Sichtbar wird nur, wo man schon war (Umkreis 2 Zellen); Orte erscheinen, wenn man sehr nah war; Gebietsnamen beim Betreten.
+S.FOG = { w: 64, h: 96, cell: 16, r: 2 };
+S.wmPos = (m, x, y) => {
+  if (m === 'over') return { x: 544 + (x - 5.5) * 3.6, y: 611 + (y - 21.5) * 4.6 };
+  if (m === 'hain') return { x: 515 - (39 - x) * 3.4, y: 560 + (y - 15) * 3.6 };
+  if (m === 'dun') return { x: 650, y: 525 };
+  if (m === 'town') return { x: 544 + (x - 14) * 0.9, y: 611 + (y - 15) * 0.9 };
+  return { x: 544, y: 611 };   // Häuser im Dorf Hirschen
+};
+S.PLACES = {   // Ortsnamen auf dem Kartenbild: Punkt und Fläche der Beschriftung
+  hirschen: { n: 'Hirschen', x: 544, y: 611, b: [534, 596, 616, 626] }, muehlenfeld: { n: 'Mühlenfeld', x: 583, y: 638, b: [573, 623, 665, 653] },
+  hohenfurt: { n: 'Hohenfurt', x: 596, y: 511, b: [586, 496, 670, 526] }, goldweide: { n: 'Goldweide', x: 629, y: 536, b: [619, 521, 705, 551] },
+  quellhain: { n: 'Quellhain', x: 458, y: 457, b: [448, 442, 530, 472] }, eichenheim: { n: 'Eichenheim', x: 498, y: 482, b: [488, 467, 578, 497] },
+  gruenwacht: { n: 'Grünwacht', x: 403, y: 555, b: [393, 540, 480, 570] }, farnfurt: { n: 'Farnfurt', x: 458, y: 590, b: [448, 575, 525, 605] },
+};
+S.REGION_LABEL = { hirschental: [525, 548, 690, 580], smaragdforst: [392, 494, 556, 526] };
+S.fogBits = hex => { const b = new Uint8Array(S.FOG.w * S.FOG.h / 8); if (typeof hex === 'string') for (let i = 0; i < b.length && i * 2 < hex.length; i++) b[i] = parseInt(hex.substr(i * 2, 2), 16) || 0; return b; };
+S.fogHex = b => { let s = ''; for (const v of b) s += (v < 16 ? '0' : '') + v.toString(16); return s; };
+S.fogHas = (b, i) => !!(b[i >> 3] & (1 << (i & 7)));
 S.mapName = m => S.isHome(m) ? 'Zimmer von ' + S.homeOwner(m) : (S.MAPS[m] ? S.MAPS[m].name : '');
 S.CHESTS = {
   'over:11,8': { gold: 60 },
@@ -377,7 +397,7 @@ class Engine {
   me(p) {
     const a = p.acc, s = S.stats(a);
     return { name: a.name, cls: a.cls, sex: a.sex, hair: a.hair, spells: Object.keys(S.SPELLS).filter(k => S.knows(a, k)), lv: a.lv, xp: a.xp, need: S.xpNeed(a.lv), hp: a.hp, mp: a.mp, ip: a.ip || 0, ...s,
-      gold: a.gold, inv: a.inv, wpn: a.wpn, arm: a.arm, flags: a.flags, pvp: a.pvp, guest: !!a.guest, seen: a.seen || [], mail: (a.mail || []).filter(l => !l.read).length, inn: a.inn ? (a.inn.slept ? 2 : 1) : 0 };
+      gold: a.gold, inv: a.inv, wpn: a.wpn, arm: a.arm, flags: a.flags, pvp: a.pvp, guest: !!a.guest, seen: a.seen || [], fog: a.fog || '', places: a.places || [], mail: (a.mail || []).filter(l => !l.read).length, inn: a.inn ? (a.inn.slept ? 2 : 1) : 0 };
   }
   others(p) { const r = []; for (const q of this.P.values()) if (q.in && q.map === p.map && q.id !== p.id) r.push(this.pub(q)); return r; }
   pbusy(p) { this.bmap(p.map, { t: 'pb', id: p.id, busy: this.busy(p) }, p.id); }
@@ -388,7 +408,9 @@ class Engine {
     const def = S.newAcc(acc.name, acc.guest, acc.cls, acc.sex);
     for (const k in def) if (acc[k] === undefined) acc[k] = def[k];
     if (!Array.isArray(acc.seen)) acc.seen = [];
+    acc.seen = acc.seen.map(r => r === 'smaragdhain' ? 'smaragdforst' : r);   // alte Karte
     if (!acc.seen.includes('hirschental')) acc.seen.push('hirschental');
+    if (!Array.isArray(acc.places)) acc.places = [];
     if (acc.inn && !S.INNS[acc.inn.at]) acc.inn.at = 'hirsch';   // ältere Buchungen gehören zum Hirschen
     if (/^room\d?$/.test(acc.pos.m)) acc.pos = { m: 'inn2', x: 4, y: 2, d: 'd' };
     if (S.isHome(acc.pos.m) && acc.pos.m !== S.myHome(acc)) acc.pos = { m: S.INNS[S.homeInn(acc.pos.m)].up, x: 4, y: 2, d: 'd' };   // fremdes oder abgelaufenes Zimmer: in den Flur
@@ -400,6 +422,7 @@ class Engine {
     this.P.set(id, p);
     this.tx(p, { t: 'init', id, me: this.me(p), m: p.map, x: p.x, y: p.y, d: p.d, blk: p.blk, players: this.others(p) });
     this.bmap(p.map, { t: 'pj', p: this.pub(p) }, id);
+    this.explore(p, true);
     if (acc.inn) this.gbChanged();
     const unread = (acc.mail || []).filter(l => !l.read).length;
     if (unread && !acc.guest) this.tx(p, { t: 'toast', text: unread === 1 ? 'Im Briefkasten vor dem Gasthaus liegt ein Brief für dich.' : 'Im Briefkasten vor dem Gasthaus liegen ' + unread + ' Briefe für dich.' });
@@ -449,7 +472,7 @@ class Engine {
       }
       p.doorX = r.x; ex = { m: S.myHome(p.acc), x: 4, y: 4, d: 'u' };
     } else if (ex && S.isHome(p.map) && ex.m === 'inn2') ex = { m: S.INNS[S.homeInn(p.map)].up, x: p.doorX || 4, y: 2, d: 'd' };
-    p.x = r.x; p.y = r.y; p.acc.pos = { m: p.map, x: p.x, y: p.y, d: p.d };
+    p.x = r.x; p.y = r.y; p.acc.pos = { m: p.map, x: p.x, y: p.y, d: p.d }; this.explore(p);
     if (r.blk) {
       p.blk = r.blk;
       if (S.tile('dun', r.blk[0], r.blk[1]) === 'p') {
@@ -478,6 +501,7 @@ class Engine {
     this.bmap(old, { t: 'pl', id: p.id }, p.id);
     p.map = to.m; p.x = to.x; p.y = to.y; p.d = to.d; p.safe = 4; p.ui = null;
     p.acc.pos = { m: p.map, x: p.x, y: p.y, d: p.d };
+    this.explore(p);
     { const rg = S.REGION(p.map); if (!(p.acc.seen || (p.acc.seen = [])).includes(rg)) { p.acc.seen.push(rg); this.tx(p, { t: 'toast', text: 'Neues Gebiet entdeckt: ' + S.REGION_NAME[rg] }); this.tx(p, { t: 'me', me: this.me(p) }); } }
     p.blk = p.map === 'dun' ? (p.acc.flags.plate ? [14, 9] : S.BLOCK_START.slice()) : null;
     this.tx(p, { t: 'map', m: p.map, x: p.x, y: p.y, d: p.d, blk: p.blk, players: this.others(p) });
@@ -538,6 +562,19 @@ class Engine {
   }
   // ---- Gasthaus: private Zimmer, Gästebuch, Anklopfen, Einladen ----
   // Buchung am Helden: acc.inn = { slept: 0|1 }. Zimmer = Karte 'room#<Name>'. Besuch nur, solange der Mieter im Zimmer ist.
+  explore(p, quiet) {   // Weltkarte aufdecken, wo der Held gerade ist; neue Zellen und Orte an den Client
+    const a = p.acc, F = S.FOG, pos = S.wmPos(p.map, p.x, p.y);
+    const b = p.fogB || (p.fogB = S.fogBits(a.fog)), cx = Math.floor(pos.x / F.cell), cy = Math.floor(pos.y / F.cell), add = [];
+    for (let y = cy - F.r; y <= cy + F.r; y++) for (let x = cx - F.r; x <= cx + F.r; x++) {
+      if (x < 0 || y < 0 || x >= F.w || y >= F.h || (x - cx) ** 2 + (y - cy) ** 2 > F.r * F.r + 1) continue;
+      const i = y * F.w + x; if (!S.fogHas(b, i)) { b[i >> 3] |= 1 << (i & 7); add.push(i); }
+    }
+    const found = [];
+    for (const k in S.PLACES) { const o = S.PLACES[k]; if (!a.places.includes(k) && Math.hypot(o.x - pos.x, o.y - pos.y) <= 30) { a.places.push(k); found.push(k); } }
+    if (add.length) { a.fog = S.fogHex(b); this.tx(p, { t: 'fog', c: add }); }
+    if (found.length) { this.tx(p, { t: 'places', places: a.places }); if (!quiet) this.tx(p, { t: 'toast', text: 'Auf der Karte entdeckt: ' + found.map(k => S.PLACES[k].n).join(', ') }); }
+    if (add.length || found.length) this.dirty(p);
+  }
   byName(name) { for (const q of this.P.values()) if (q.in && q.acc.name === name) return q; return null; }
   home(name) { this.homes = this.homes || {}; return this.homes[name] || (this.homes[name] = { guests: new Set(), ask: {}, inv: {} }); }
   inHome(o) { return !!o && o.in && !!o.acc.inn && o.map === S.myHome(o.acc); }   // Mieter ist in seinem Zimmer

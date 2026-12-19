@@ -1,23 +1,23 @@
 # Reiseplan: Kontinent Aurevar (Mythrandia)
 
-Karte: `public/sprites/weltkarte.webp` (Original `/home/claude/mage/welt/aurevar.png`). Im Spiel: Menü »Weltkarte« oder Taste M.
-Gebiete auf dem Kartenbild stehen in `WREG` (index.html), Zuordnung Karte → Gebiet in `S.REGION` (shared.js).
+Karte: `public/sprites/weltkarte.webp` (Original `/home/claude/mage/welt/aurevar_karte.png`, Landkarte mit 24 Gebieten). Im Spiel: Menü »Weltkarte« oder Taste M.
+Drei Ebenen: Kontinent → Gebiet (Antippen eines entdeckten Gebiets) → Ortskarte (aktuelle Spielkarte).
+Erkundung: Bitfeld `acc.fog` (16-px-Zellen), Orte `acc.places` (`S.PLACES`, sichtbar ab 30 px Nähe), Gebietsnamen `acc.seen` (`S.REGION_LABEL`).
+Umrechnung Spielkarte → Kartenbild: `S.wmPos` (shared.js), Gebiete in `WREG` (index.html).
 
 | # | Gebiet | Stufe | Inhalt | Stand |
 |---|--------|-------|--------|-------|
-| 1 | Hirschental (Elmsfeld) | 1–6 | Startdorf, Gasthaus, Laden, Schmiede, Ebene mit Schleim/Wolf/Hornisse | fertig |
-| 1a | Moosgrotte (Rand Ewigenhain) | 5–9 | erster Dungeon, Grottenwächter | fertig |
-| 2 | Smaragdhain | 6–10 | Wald westlich, Bach, 3 Truhen, Pilzling/Moosspinne/Würgeranke | fertig (19.12.2026) |
-| 3 | Ewigenhain | 9–13 | Weltenbaum, Elfenruinen, Waldtempel als Dungeon | geplant |
-| 4 | Floriath | – | Hauptstadt: grosser Markt, Gilde, Bank, zweites Gasthaus, Hafen | geplant |
-| 5 | Bernsteinwald | 12–16 | Herbstwald, Burgruine (Dungeon) | geplant |
-| 6 | Sonnenödnis | 15–20 | Wüste, Felsbogen, Wüstenfestung | geplant |
-| 7 | Dämmerbruch | 18–23 | Sumpf, Pfahldörfer, Hexenhütte | geplant |
-| 8 | Nebelmark | 22–27 | Nebelwald, Wachturm | geplant |
-| 9 | Frostwacht | 26–31 | Schneeberge, Eisburg | geplant |
-| 10 | Sturmklippen | 30–35 | Klippenfestung | geplant |
-| 11 | Ascheninseln | 35–40 | Vulkan, nur per Schiff ab Floriath, Endgegner | geplant |
+| 1 | Hirschental (Dorf Hirschen) | 1–6 | Startdorf, Gasthaus, Laden, Schmiede, Ebene mit Schleim/Wolf/Hornisse; Orte Hohenfurt, Goldweide, Mühlenfeld | fertig (Dorf Hirschen) |
+| 1a | Moosgrotte (NO-Rand Hirschental) | 5–9 | erster Dungeon, Grottenwächter | fertig |
+| 2 | Smaragdforst | 6–10 | Wald westlich, Bach, 3 Truhen, Pilzling/Moosspinne/Würgeranke; Orte Quellhain, Eichenheim, Grünwacht (Festung), Farnfurt | Wald fertig |
+| 3 | Silberauen / Ewigenhain | 9–13 | Flussland, Florias Tempel (Heiligtum), Lebensbaum (Verlies) | geplant |
+| 4 | Kronenland | – | Hauptstadt Floriath, Kronenhafen, Königswacht | geplant |
+| 5 | Falkengrat, Kristallgrat, Bernsteinwald | 12–18 | Hochpass, Glanzmine, Bernsteinburg, Eulengrat | geplant |
+| 6 | Dornwald, Saphirküste, Dämmerland, Mondmark | 16–24 | Dornfeste, Schwarzpfad, Schattenpass, Saphirkai | geplant |
+| 7 | Rabenmark, Sonnensteppe, Kupferwüste, Dämmerbruch | 22–30 | Sonnenruine, Karawanenrast, Alter Tempel | geplant |
+| 8 | Nordmark, Eisenkrone, Frostwacht, Sturmklippen | 28–36 | Tiefenschacht, Gletschersee, Rabenkliff | geplant |
+| 9 | Nachtmoor, Salzmark, Sterninseln | 32–38 | Moderwacht, Sternwarte, Polarhafen | geplant |
+| 10 | Ascheninseln | 36–40 | Lavahöhle, Feuergrat, per Schiff | geplant |
 
-Je neues Gebiet braucht: Karte (Wald/Ebene generiert oder Raumbild), 3–4 Monster (Werte in `S.MON`, Bild in `drawMon` oder später Bilder),
-Begegnungstabelle `S.ENC`, Truhen `S.CHESTS`, Eintrag in `S.REGION`/`REGION_NAME`, Fläche in `WREG`, Standort-Umrechnung in `wmPos`.
-Grafik-KI pro Stadt: Stadtbild-Häuser (wie gasthaus/haendler/schmiede), Innenräume (Raster-Vorlage wie beim Gasthaus), NPC-Sheets 4x4 auf Grün.
+Je neues Gebiet: Karte, 3–4 Monster (`S.MON`, `drawMon` oder Bilder), `S.ENC`, Truhen, `S.REGION`/`REGION_NAME`/`REGION_LABEL`, Orte in `S.PLACES`,
+Umrechnung in `S.wmPos`, Fläche in `WREG`. Grafik-KI: Häuser, Innenräume (Raster-Vorlage), NPC-Sheets 4x4 auf Grün.

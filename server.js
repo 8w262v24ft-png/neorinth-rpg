@@ -180,7 +180,7 @@ async function pushBal(addr) {
 }
 setInterval(() => { for (const id of byId.keys()) if (!id.startsWith('g:')) pushBal(id); }, 60000);
 
-// ---- Beute: wird gesammelt und gebündelt in Elmsfeld ausgezahlt ----
+// ---- Beute: wird gesammelt und gebündelt in Hirschen ausgezahlt ----
 const lootBusy = new Map();
 function payLoot(addr, acc = cur(addr)) {
   if (lootBusy.has(addr)) return lootBusy.get(addr);

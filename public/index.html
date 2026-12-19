@@ -619,16 +619,18 @@ function onMsg(m) {
 function flushQ() { while (holdQ.length && mode !== 'battle') handle(holdQ.shift()); }
 function handle(m) {
   switch (m.t) {
-    case 'init': myId = m.id; me = m.me; enterMap(m.m, m.x, m.y, m.d, m.blk, m.players); startWorld(); break;
+    case 'init': myId = m.id; me = m.me; fogB = null; enterMap(m.m, m.x, m.y, m.d, m.blk, m.players); startWorld(); break;
     case 'map': enterMap(m.m, m.x, m.y, m.d, m.blk, m.players); waitMap = false; break;
     case 'pos': px = m.x; py = m.y; pd = m.d; blk = m.blk; tw = null; route = []; waitMap = false; break;
     case 'sleep': sleepFx = performance.now(); break;
+    case 'fog': if (!fogB) fogB = S.fogBits(me && me.fog); for (const i of m.c) fogB[i >> 3] |= 1 << (i & 7); break;
+    case 'places': if (me) me.places = m.places; break;
     case 'knock': showAsk(m, 'knock'); break;
     case 'invite': showAsk(m, 'invite'); break;
     case 'gb': gbData = m; if (m.open || panelKind === 'gb') openGb(); break;
     case 'gbinfo': if (panelKind === 'gb') { gbInfo = m.text; openGb(); } else toast(m.text); break;
     case 'myroom': mrData = m; if (m.open || panelKind === 'myroom') openMyRoom(); break;
-    case 'me': me = m.me; hud(); if (panelKind) refreshPanel(); break;
+    case 'me': me = m.me; fogB = null; hud(); if (panelKind) refreshPanel(); break;
     case 'pj': others.set(m.p.id, { ...m.p, rx: m.p.x, ry: m.p.y, mv: 0 }); if (panelKind === 'players') refreshPanel(); break;
     case 'pl': others.delete(m.id); if (panelKind === 'players') refreshPanel(); break;
     case 'pm': { const o = others.get(m.id); if (o) { if (o.x !== m.x || o.y !== m.y) o.mv = frameT; o.x = m.x; o.y = m.y; o.d = m.d; } break; }
@@ -917,7 +919,7 @@ addEventListener('keydown', e => {
     return;
   }
   if (mode === 'title') { keyNav(e, $('tbtns')); return; }
-  if (WM.open) { if (e.key === 'Escape' || e.key === 'm' || e.key === 'M') { e.preventDefault(); WM.el.click(); } return; }   // Weltkarte offen: M oder Esc schliesst
+  if (WM.open) { if (e.key === 'Escape' || e.key === 'm' || e.key === 'M') { e.preventDefault(); WM.close(); } return; }   // Weltkarte offen: M oder Esc schliesst
   if (KEYS[e.key]) { e.preventDefault(); route = []; held = KEYS[e.key]; tryStep(held); return; }
   if (mode === 'world' && (e.key === 'm' || e.key === 'M') && !uiOpen()) { e.preventDefault(); openWorldMap(); }
   if (mode === 'world' && e.key === 'Escape' && !uiOpen()) { e.preventDefault(); openMenu(); }
@@ -1198,7 +1200,7 @@ function openHelp() {
     <p>IP füllt sich, wenn du Schaden nimmst. Bei 100 IP kannst du einen Spezialangriff auf alle Gegner einsetzen.</p>
     <p>Moosgrotte: Hebel, Schlüssel und ein Steinblock auf einer Bodenplatte öffnen den Weg. Steckt der Block fest, verlasse die Grotte und komm zurück.</p>
     <p>Die Währung ist ${TOK()}: Monster lassen es fallen, Händler und Gasthaus wollen es haben. Mit verbundener Wallet bezahlst du direkt aus Keplr. Beute siehst du oben grün, sie wird beim nächsten Händler ausgezahlt.</p>
-    <p>Händler, Schmied und Gasthaus findest du in den Häusern von Elmsfeld. Sprich sie über die Theke an.</p>
+    <p>Händler, Schmied und Gasthaus findest du in den Häusern von Hirschen. Sprich sie über die Theke an.</p>
     <p>Am Briefkasten vor dem Gasthaus schreibst du anderen Helden Briefe und legst bis zu drei Gegenstände bei.</p>
     <p>Wirst du besiegt, erwachst du im Gasthaus und verlierst ein Zehntel deiner noch nicht ausgezahlten Beute.</p>`, [['Zurück', openMenu]], 'help');
 }
@@ -1259,49 +1261,127 @@ function askCheckout(inn) {   // vor dem Schlafen nachfragen: die bezahlte Nacht
   if (inn !== 1) return send({ t: 'checkout' });
   showModal('Du hast noch nicht geschlafen. Die bezahlte Nacht verfällt beim Auschecken.', [['Auschecken', () => { closeModal(); send({ t: 'checkout' }); }], ['Abbrechen', closeModal]]);
 }
-// ---- Weltkarte (Kontinent Aurevar): eigener Standort blinkt, unbesuchte Gebiete liegen im Nebel ----
-const WM = { img: null, open: false, el: null };
-const WREG = {   // Gebiete auf dem Kartenbild (1024x1536): Mitte und Ausdehnung für den Nebel
-  hirschental: { x: 395, y: 690, rx: 175, ry: 125 }, smaragdhain: { x: 175, y: 560, rx: 150, ry: 150 },
+// ---- Weltkarte (Kontinent Aurevar) in drei Ebenen: Kontinent → Gebiet → Ortskarte ----
+// Unentdeckte Gebiete liegen unter undurchsichtigem Nebel. Antippen eines Gebiets zoomt hinein.
+const WM = { img: null, open: false, el: null, lvl: 1, reg: null, cam: null, to: null, local: null };
+const WREG = {   // Gebiete auf dem Kartenbild (1024x1536): Mitte und Ausdehnung (Nebel, Zoom, Antippen)
+  frostwacht: [285, 250, 150, 110], nordmark: [470, 250, 90, 130], eisenkrone: [670, 245, 120, 100], sturmklippen: [845, 320, 120, 80],
+  sterninseln: [130, 470, 85, 110], falkengrat: [360, 410, 90, 110], smaragdforst: [470, 515, 100, 135], hirschental: [615, 548, 115, 125],
+  silberauen: [740, 590, 85, 95], ewigenhain: [880, 590, 115, 110], dornwald: [215, 735, 140, 95], kronenland: [445, 760, 130, 100],
+  kristallgrat: [650, 760, 105, 95], bernsteinwald: [850, 775, 120, 100], rabenmark: [165, 905, 120, 90], saphirkueste: [330, 910, 85, 110],
+  daemmerland: [520, 920, 110, 100], mondmark: [720, 920, 100, 95], sonnensteppe: [245, 1090, 135, 110], kupferwueste: [455, 1085, 110, 100],
+  daemmerbruch: [645, 1095, 100, 95], nachtmoor: [860, 1095, 130, 110], salzmark: [330, 1320, 120, 150], ascheninseln: [760, 1390, 220, 110],
 };
-function wmPos() {   // Standort auf dem Kartenbild
-  if (mapId === 'over') return { x: 365 + (px - 5.5) * 5.64, y: 712 + (py - 21.5) * 5.83 };
-  if (mapId === 'hain') return { x: 92 + px * 5.9, y: 480 + py * 5.9 };
-  if (mapId === 'dun') return { x: 525, y: 600 };
-  return { x: 375, y: 705 };   // Elmsfeld mit Gasthaus, Laden, Schmiede
+const WREG_NAME = { frostwacht: 'Frostwacht', nordmark: 'Nordmark', eisenkrone: 'Eisenkrone', sturmklippen: 'Sturmklippen', sterninseln: 'Sterninseln',
+  falkengrat: 'Falkengrat', smaragdforst: 'Smaragdforst', hirschental: 'Hirschental', silberauen: 'Silberauen', ewigenhain: 'Ewigenhain', dornwald: 'Dornwald',
+  kronenland: 'Kronenland', kristallgrat: 'Kristallgrat', bernsteinwald: 'Bernsteinwald', rabenmark: 'Rabenmark', saphirkueste: 'Saphirküste', daemmerland: 'Dämmerland',
+  mondmark: 'Mondmark', sonnensteppe: 'Sonnensteppe', kupferwueste: 'Kupferwüste', daemmerbruch: 'Dämmerbruch', nachtmoor: 'Nachtmoor', salzmark: 'Salzmark', ascheninseln: 'Ascheninseln' };
+function wmPos() { return S.wmPos(mapId, px, py); }   // Standort auf dem Kartenbild (gleiche Umrechnung wie der Server)
+let fogB = null;   // erkundete Zellen der Weltkarte
+function wmLocal() {   // Ortskarte: aktuelle Karte, in Häusern das Dorf mit Standort an der Haustür
+  const door = { inn: '2', inn2: '2', shop: '3', smith: '4', house: '5' }[S.base(mapId) === 'room' ? 'inn' : mapId];
+  if (door) { const R = S.MAPS.town.rows; for (let y = 0; y < R.length; y++) { const xx = R[y].indexOf(door); if (xx >= 0) return { m: 'town', x: xx, y: y + 1 }; } }
+  if (mapId === 'dun') { const R = S.MAPS.over.rows; for (let y = 0; y < R.length; y++) { const xx = R[y].indexOf('Y'); if (xx >= 0) return { m: 'over', x: xx, y }; } }
+  if (S.MAPS[mapId] && !S.isHome(mapId)) return { m: mapId, x: px, y: py };
+  return { m: 'town', x: 14, y: 15 };
+}
+let wmTown = null;
+function wmLocalCanvas(m) {   // Karte als Bild: Kacheln, im Dorf zusätzlich Bäume, Brunnen und Häuser
+  if (m !== 'town') { const c = mapLayer(m, me.flags); return c && !c.empty ? c : null; }
+  if (wmTown) return wmTown;
+  const base = mapLayer('town', me.flags); if (!base || base.empty || !DORF.ok) return base;
+  const M = S.MAPS.town, k = 3, c = mk(M.rows[0].length * TS * k, M.rows.length * TS * k, q => {
+    q.imageSmoothingEnabled = true; q.drawImage(base, 0, 0, M.rows[0].length * TS * k, M.rows.length * TS * k); q.scale(k, k);
+    const L = dorfProps('town').map(p => ({ row: p.row, f: () => { const t = DORF.m[p.k]; q.save(); if (p.flip) { q.translate(p.x + p.w, 0); q.scale(-1, 1); q.drawImage(DORF.img, t[0], t[1], t[2], t[3], 0, p.y, p.w, p.h); } else q.drawImage(DORF.img, t[0], t[1], t[2], t[3], p.x, p.y, p.w, p.h); q.restore(); } }));
+    for (const b of buildings('town')) L.push({ row: b.row, f: () => { const im = bldImg(b.img); if (im) q.drawImage(im, b.x, b.y, b.w, b.h); } });
+    L.sort((a, b) => a.row - b.row).forEach(e => e.f());
+  });
+  if (buildings('town').every(b => bldImg(b.img))) wmTown = c;
+  return c;
 }
 function openWorldMap() {
   if (WM.open) return; WM.open = true;
   if (!WM.img) { WM.img = new Image(); WM.img.src = SP('weltkarte'); }
   const el = WM.el = document.createElement('div');
-  el.style.cssText = 'position:fixed;inset:0;z-index:40;background:#05070ee8;display:flex;flex-direction:column;align-items:center;justify-content:center;touch-action:none';
-  el.innerHTML = '<canvas id="wmCv" style="position:static;display:block;border-radius:calc(var(--u)*2);box-shadow:0 0 0 calc(var(--u)*.6) #e8c15a80"></canvas><div class="win" style="position:static;margin-top:calc(var(--u)*3);padding:calc(var(--u)*2) calc(var(--u)*4);text-align:center"><span id="wmTxt"></span><br><span class="mini">Antippen zum Schliessen</span></div>';
+  el.style.cssText = 'position:fixed;inset:0;z-index:40;background:#05070ef0;display:flex;flex-direction:column;align-items:center;justify-content:center;touch-action:none';
+  el.innerHTML = '<div id="wmTitle" class="win" style="position:static;margin-bottom:calc(var(--u)*2);padding:calc(var(--u)*1.5) calc(var(--u)*4);text-align:center"></div>'
+    + '<canvas id="wmCv" style="position:static;display:block;border-radius:calc(var(--u)*2);box-shadow:0 0 0 calc(var(--u)*.6) #e8c15a80"></canvas>'
+    + '<div class="win" style="position:static;margin-top:calc(var(--u)*2);padding:calc(var(--u)*1.5) calc(var(--u)*3);text-align:center;max-width:94vw"><span id="wmTxt"></span><div id="wmBtns" style="display:flex;gap:calc(var(--u)*3);justify-content:center;margin-top:calc(var(--u)*1.5)"></div></div>';
   document.body.appendChild(el);
-  const close = () => { WM.open = false; el.remove(); }; el.addEventListener('click', close);
   const c = el.querySelector('#wmCv'), q = c.getContext('2d');
-  const reg = S.REGION(mapId), seen = (me && me.seen) || ['hirschental'];
-  el.querySelector('#wmTxt').textContent = 'Du bist hier: ' + S.mapName(mapId) + (S.mapName(mapId) !== S.REGION_NAME[reg] ? ' · ' + S.REGION_NAME[reg] : '');
+  const seen = (me && me.seen) || ['hirschental'], here = S.REGION(mapId);
+  const close = () => { WM.open = false; el.remove(); };
+  WM.close = close;
   const fog = document.createElement('canvas'); fog.width = 512; fog.height = 768;
-  { const f = fog.getContext('2d'); f.fillStyle = '#0b1020'; f.fillRect(0, 0, 512, 768);   // undurchsichtiger Nebel: nichts Unentdecktes erkennbar
+  { const f = fog.getContext('2d'); f.fillStyle = '#0b1020'; f.fillRect(0, 0, 512, 768);
     let sd = 99; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
     for (let i = 0; i < 70; i++) { const x0 = rnd() * 512, y0 = rnd() * 768, r0 = 30 + rnd() * 70, g0 = f.createRadialGradient(x0, y0, 0, x0, y0, r0);
       g0.addColorStop(0, `rgba(70,86,120,${0.10 + rnd() * 0.12})`); g0.addColorStop(1, 'rgba(70,86,120,0)'); f.fillStyle = g0; f.fillRect(x0 - r0, y0 - r0, r0 * 2, r0 * 2); }
-    f.globalCompositeOperation = 'destination-out';
-    for (const k of seen) { const r = WREG[k]; if (!r) continue; f.save(); f.translate(r.x / 2, r.y / 2); f.scale(r.rx / r.ry, 1);
-      const g = f.createRadialGradient(0, 0, r.ry * 0.3, 0, 0, r.ry / 2 * 1.15); g.addColorStop(0, '#000'); g.addColorStop(0.75, '#000'); g.addColorStop(1, '#0000');
-      f.fillStyle = g; f.beginPath(); f.arc(0, 0, r.ry / 2 * 1.15, 0, 7); f.fill(); f.restore(); } }
+    f.globalCompositeOperation = 'destination-out';   // nur Erkundetes aufdecken: Zellen, Gebietsnamen, nahe Orte
+    const F = S.FOG, b = fogB || S.fogBits(me && me.fog), R = F.cell * 1.15 / 2;
+    for (let i = 0; i < F.w * F.h; i++) if (S.fogHas(b, i)) { const x0 = ((i % F.w) + 0.5) * F.cell / 2, y0 = (Math.floor(i / F.w) + 0.5) * F.cell / 2, g = f.createRadialGradient(x0, y0, 0, x0, y0, R);
+      g.addColorStop(0, '#000'); g.addColorStop(0.6, '#000'); g.addColorStop(1, '#0000'); f.fillStyle = g; f.fillRect(x0 - R, y0 - R, R * 2, R * 2); }
+    f.fillStyle = '#000';
+    for (const k of seen) { const L = S.REGION_LABEL[k]; if (L) f.fillRect(L[0] / 2, L[1] / 2, (L[2] - L[0]) / 2, (L[3] - L[1]) / 2); }
+    for (const k of (me && me.places) || []) { const o = S.PLACES[k]; if (o) f.fillRect(o.b[0] / 2, o.b[1] / 2, (o.b[2] - o.b[0]) / 2, (o.b[3] - o.b[1]) / 2); } }
+  const camFor = lvl => lvl === 1 ? { x: 0, y: 0, w: 1024, h: 1536 } : (() => { const r = WREG[WM.reg]; const s = Math.max(r[2], r[3]) * 1.5; return { x: r[0] - s, y: r[1] - s, w: s * 2, h: s * 2 }; })();
+  const setLvl = (lvl, reg) => {
+    WM.lvl = lvl; if (reg) WM.reg = reg;
+    if (lvl < 3) { WM.to = camFor(lvl); if (!WM.cam) WM.cam = { ...WM.to }; WM.t0 = performance.now(); WM.from = { ...WM.cam }; }
+    else WM.local = wmLocal();
+    const loc = S.mapName(mapId), rn = WREG_NAME[here];
+    el.querySelector('#wmTitle').textContent = lvl === 1 ? 'Aurevar' : lvl === 2 ? WREG_NAME[WM.reg] : 'Ortskarte · ' + S.mapName(WM.local.m);
+    el.querySelector('#wmTxt').textContent = lvl === 1 ? 'Du bist hier: ' + loc + (loc !== rn ? ' · ' + rn : '') + '. Tippe auf ein Gebiet, um hineinzuzoomen.'
+      : lvl === 2 ? (WM.reg === here ? 'Du bist hier: ' + loc + '.' : 'Du bist gerade nicht in diesem Gebiet.') : 'Du bist hier: ' + loc + '.';
+    const B = el.querySelector('#wmBtns'); B.innerHTML = '';
+    const btn = (t, f) => { const b = document.createElement('button'); b.textContent = t; b.onclick = e => { e.stopPropagation(); f(); }; B.appendChild(b); };
+    if (lvl > 1) btn('Zurück', () => setLvl(lvl - 1));
+    if (lvl === 1) btn('Mein Gebiet', () => setLvl(2, here));
+    if (lvl === 2 && WM.reg === here) btn('Ortskarte', () => setLvl(3));
+    btn('Schliessen', close);
+  };
+  c.addEventListener('click', e => {   // Antippen: in ein entdecktes Gebiet zoomen
+    if (WM.lvl === 3) return;
+    const rc = c.getBoundingClientRect(), v = WM.view; if (!v) return;
+    const ix = v.cx + (e.clientX - rc.left - v.ox) / v.k, iy = v.cy + (e.clientY - rc.top - v.oy) / v.k;
+    let best = null, bd = 1.15;
+    for (const k in WREG) { const r = WREG[k], d = Math.hypot((ix - r[0]) / r[2], (iy - r[1]) / r[3]); if (d < bd) { bd = d; best = k; } }
+    if (!best) return;
+    if (!seen.includes(best)) { toast('Dieses Gebiet hast du noch nicht entdeckt.'); return; }
+    if (WM.lvl === 1 || best !== WM.reg) setLvl(2, best);
+  });
+  setLvl(1);
   const draw = () => {
     if (!WM.open) return;
-    const vw = innerWidth * 0.94, vh = innerHeight * 0.8, k = Math.min(vw / 1024, vh / 1536), w = Math.round(1024 * k), h = Math.round(1536 * k), dpr = Math.min(2, devicePixelRatio || 1);
-    if (c.width !== Math.round(w * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); c.style.width = w + 'px'; c.style.height = h + 'px'; }
-    q.setTransform(c.width / 1024, 0, 0, c.height / 1536, 0, 0); q.clearRect(0, 0, 1024, 1536);
-    if (WM.img.complete && WM.img.naturalWidth) q.drawImage(WM.img, 0, 0, 1024, 1536); else { q.fillStyle = '#123'; q.fillRect(0, 0, 1024, 1536); }
-    q.drawImage(fog, 0, 0, 1024, 1536);
-    const p = wmPos(), t = performance.now() / 1000, pu = (t % 1.4) / 1.4;
-    q.strokeStyle = `rgba(255,216,107,${1 - pu})`; q.lineWidth = 8; q.beginPath(); q.arc(p.x, p.y, 16 + pu * 52, 0, 7); q.stroke();
-    q.fillStyle = '#1a1228'; q.beginPath(); q.arc(p.x, p.y, 18, 0, 7); q.fill();
-    q.fillStyle = '#ffd86b'; q.beginPath(); q.arc(p.x, p.y, 14, 0, 7); q.fill();
-    q.fillStyle = '#c4503c'; q.beginPath(); q.arc(p.x, p.y, 7, 0, 7); q.fill();
+    const vw = Math.min(innerWidth * 0.94, 900), vh = innerHeight * 0.68, dpr = Math.min(2, devicePixelRatio || 1);
+    const ar = WM.lvl === 1 ? 1024 / 1536 : WM.lvl === 2 ? 1 : (() => { const R = S.MAPS[WM.local.m].rows; return R[0].length / R.length; })();
+    const w = Math.round(Math.min(vw, vh * ar)), h = Math.round(w / ar);
+    if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); c.style.width = w + 'px'; c.style.height = h + 'px'; }
+    q.setTransform(1, 0, 0, 1, 0, 0); q.fillStyle = '#0b1020'; q.fillRect(0, 0, c.width, c.height);
+    const t = performance.now() / 1000, pu = (t % 1.4) / 1.4;
+    if (WM.lvl < 3) {
+      const a = Math.min(1, (performance.now() - WM.t0) / 450), e2 = a < 1 ? 1 - Math.pow(1 - a, 3) : 1, F = WM.from, T = WM.to;
+      WM.cam = { x: F.x + (T.x - F.x) * e2, y: F.y + (T.y - F.y) * e2, w: F.w + (T.w - F.w) * e2, h: F.h + (T.h - F.h) * e2 };
+      const C = WM.cam, k = Math.min(c.width / C.w, c.height / C.h), ox = (c.width - C.w * k) / 2, oy = (c.height - C.h * k) / 2;
+      WM.view = { k: k / dpr, ox: ox / dpr, oy: oy / dpr, cx: C.x, cy: C.y };
+      q.setTransform(k, 0, 0, k, ox - C.x * k, oy - C.y * k);
+      if (WM.img.complete && WM.img.naturalWidth) q.drawImage(WM.img, 0, 0, 1024, 1536);
+      q.drawImage(fog, 0, 0, 1024, 1536);
+      const p = wmPos(), m = C.w / 1024;   // Markierung bleibt auf dem Bildschirm gleich gross
+      q.strokeStyle = `rgba(196,40,40,${1 - pu})`; q.lineWidth = 8 * m; q.beginPath(); q.arc(p.x, p.y, (16 + pu * 52) * m, 0, 7); q.stroke();
+      q.fillStyle = '#1a1228'; q.beginPath(); q.arc(p.x, p.y, 18 * m, 0, 7); q.fill();
+      q.fillStyle = '#ffd86b'; q.beginPath(); q.arc(p.x, p.y, 14 * m, 0, 7); q.fill();
+      q.fillStyle = '#c4283c'; q.beginPath(); q.arc(p.x, p.y, 7 * m, 0, 7); q.fill();
+    } else {
+      const L = WM.local, img = wmLocalCanvas(L.m), R = S.MAPS[L.m].rows, gw = R[0].length, gh = R.length, k = Math.min(c.width / gw, c.height / gh);
+      q.imageSmoothingEnabled = true; if (img) q.drawImage(img, 0, 0, gw * k, gh * k);
+      if (L.m !== 'town') { const b = fogB || S.fogBits(me && me.fog); q.fillStyle = '#0b1020';
+        for (let y = 0; y < gh; y++) for (let xx = 0; xx < gw; xx++) { const w0 = S.wmPos(L.m, xx, y), ci = Math.floor(w0.y / S.FOG.cell) * S.FOG.w + Math.floor(w0.x / S.FOG.cell); if (!S.fogHas(b, ci)) q.fillRect(Math.floor(xx * k), Math.floor(y * k), Math.ceil(k) + 1, Math.ceil(k) + 1); } }
+      const mx = (L.x + 0.5) * k, my = (L.y + 0.5) * k, r = Math.max(6, k * 0.7) ;
+      q.strokeStyle = `rgba(196,40,40,${1 - pu})`; q.lineWidth = r * 0.45; q.beginPath(); q.arc(mx, my, r * (1 + pu * 2.2), 0, 7); q.stroke();
+      q.fillStyle = '#1a1228'; q.beginPath(); q.arc(mx, my, r, 0, 7); q.fill(); q.fillStyle = '#ffd86b'; q.beginPath(); q.arc(mx, my, r * 0.75, 0, 7); q.fill();
+      q.fillStyle = '#c4283c'; q.beginPath(); q.arc(mx, my, r * 0.38, 0, 7); q.fill();
+    }
     requestAnimationFrame(draw);
   };
   draw();
