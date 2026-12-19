@@ -774,7 +774,7 @@ function createForm(kind, err) {
 
 // ===================== Welt// ===================== Welt =====================
 function startWorld() {
-  if (!hintShown) { hintShown = true; setTimeout(() => toast(FINE ? 'Klicke auf ein Feld, um dorthin zu laufen, oder nutze Pfeiltasten bzw. W/A/S/D. M = Menü, C = Chat.' : 'Tippe auf ein Feld, um dorthin zu laufen, oder ziehe mit dem Finger wie mit einem Joystick.'), 2300); }
+  if (!hintShown) { hintShown = true; setTimeout(() => toast(FINE ? 'Klicke auf ein Feld, um dorthin zu laufen, oder nutze Pfeiltasten bzw. W/A/S/D. M = Weltkarte, Esc = Menü, C = Chat.' : 'Tippe auf ein Feld, um dorthin zu laufen, oder ziehe mit dem Finger wie mit einem Joystick.'), 2300); }
   mode = 'world'; $('title').classList.add('hidden');
   ['hud', 'pad', 'acts'].forEach(i => $(i).classList.remove('hidden'));
   hud();
@@ -917,10 +917,10 @@ addEventListener('keydown', e => {
     return;
   }
   if (mode === 'title') { keyNav(e, $('tbtns')); return; }
+  if (WM.open) { if (e.key === 'Escape' || e.key === 'm' || e.key === 'M') { e.preventDefault(); WM.el.click(); } return; }   // Weltkarte offen: M oder Esc schliesst
   if (KEYS[e.key]) { e.preventDefault(); route = []; held = KEYS[e.key]; tryStep(held); return; }
-  if (mode === 'world' && (e.key === 'm' || e.key === 'M')) { e.preventDefault(); openMenu(); }
-  if (mode === 'world' && (e.key === 'k' || e.key === 'K') && !uiOpen()) { e.preventDefault(); openWorldMap(); }
-  if (WM.open && e.key === 'Escape') WM.el.click();
+  if (mode === 'world' && (e.key === 'm' || e.key === 'M') && !uiOpen()) { e.preventDefault(); openWorldMap(); }
+  if (mode === 'world' && e.key === 'Escape' && !uiOpen()) { e.preventDefault(); openMenu(); }
   if (mode === 'world' && (e.key === 'c' || e.key === 'C')) { e.preventDefault(); openChat(); }
 });
 addEventListener('keyup', e => { if (KEYS[e.key] === held) held = null; });

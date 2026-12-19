@@ -1,6 +1,6 @@
 # Reiseplan: Kontinent Aurevar (Mythrandia)
 
-Karte: `public/sprites/weltkarte.webp` (Original `/home/claude/mage/welt/aurevar.png`). Im Spiel: Menü »Weltkarte« oder Taste K.
+Karte: `public/sprites/weltkarte.webp` (Original `/home/claude/mage/welt/aurevar.png`). Im Spiel: Menü »Weltkarte« oder Taste M.
 Gebiete auf dem Kartenbild stehen in `WREG` (index.html), Zuordnung Karte → Gebiet in `S.REGION` (shared.js).
 
 | # | Gebiet | Stufe | Inhalt | Stand |
