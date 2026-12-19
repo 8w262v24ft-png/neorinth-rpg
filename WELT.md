@@ -25,4 +25,4 @@ Umrechnung in `S.wmPos`, Fläche in `WREG`. Grafik-KI: Häuser, Innenräume (Ras
 ## Später: Welt Mythrandia
 Weltkarte aller Kontinente (Original `/home/claude/mage/welt/mythrandia_weltkarte.png`, 1536x1024): Aurevar (Nordwesten), Thaleryn (Norden),
 Lunareth (Osten), Kharuven (Süden), Veyrath (Südwesten), Inselgruppe Seleneis (Mitte); Meere: Meer der Ewigkeit, Westmeer, Sternenozean, Südmeer.
-Idee für später: als oberste Ebene der Weltkarte (Welt → Kontinent → Gebiet → Ortskarte), unentdeckte Kontinente im Nebel, Reisen per Schiff.
+Idee für später: als oberste Ebene der Weltkarte (Welt → Kontinent → Gebiet → Ortskarte), unentdeckte Kontinente im Nebel. Reisen per Schiff (Häfen, feste Routen) oder Flugtier (frei zu bereits entdeckten Orten, z. B. Greif aus Greifenwacht im Falkengrat).
