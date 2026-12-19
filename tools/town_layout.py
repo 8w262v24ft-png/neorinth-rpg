@@ -6,8 +6,8 @@ TS = 16; ROOT = '/home/claude/neorinth-rpg/'
 SZ = {"gasthaus": [560, 467], "schmiede": [560, 498], "haendler": [560, 496], "wohnhaus": [560, 510], "haeuschen": [560, 540], "kirche": [560, 601]}
 FRAC = {'2': 0.566, '3': 0.557, '4': 0.527, '5': 0.498, '6': 0.5, '': 0.5}
 # (Bild, Breite in Feldern, Tür-Spalte, unterste Reihe, Tür-Ziffer, gespiegelt) – muss zu BLD_TOWN in index.html passen
-BLD = [('gasthaus', 8, 5, 7, '2', 0), ('kirche', 7, 14, 7, '6', 0), ('schmiede', 7, 25, 7, '4', 0), ('haendler', 6, 25, 15, '3', 0),
-       ('wohnhaus', 6, 3, 20, '5', 0), ('haeuschen', 5, 25, 20, '', 0), ('haeuschen', 5, 11, 20, '', 1), ('wohnhaus', 5, 18, 20, '', 1)]
+BLD = [('gasthaus', 8, 5, 7, '2', 0), ('kirche', 7, 14, 7, '6', 0), ('schmiede', 7, 25, 7, '4', 0), ('haendler', 7, 21, 20, '3', 0),
+       ('wohnhaus', 6, 3, 20, '5', 0), ('haeuschen', 5, 11, 20, '', 1)]
 def cover(img, wt, dx, dy, d, flip):
     im = Image.open(f'{ROOT}public/sprites/{img}.webp').convert('RGBA')
     if flip: im = ImageOps.mirror(im)
@@ -29,10 +29,15 @@ for b in BLD:
     for (x, y) in cover(*b):
         if 0 < x < W - 1 and 0 < y < H - 1 and R[y][x] not in 'TP': R[y][x] = 'H'
     if b[4]: R[b[3]][b[2]] = b[4]
-EXTRA = {}   # weitere Änderungen (Weg zum Händler)
-for x in range(22, 26): EXTRA[(x, 16)] = ','
-EXTRA[(23, 9)] = 'N'   # Mädchen (stand früher bei (25,12), dort steht jetzt der Händler)
-for (x, y), c in EXTRA.items(): R[y][x] = c
+EXTRA = {}   # weitere Änderungen
+for x in range(22, 26): EXTRA[(x, 16)] = '.'          # alter Weg zum Händler (stand rechts neben dem Platz)
+for y in range(9, 21): EXTRA[(21, y)] = '.'           # Weg rechts vom Platz endet jetzt nicht mehr am Händler-Rücken
+EXTRA[(21, 21)] = ','                                  # Zugang zur Händlertür von der unteren Strasse
+EXTRA[(25, 21)] = '.'                                  # alter Zugang zum entfernten Häuschen
+for x in range(22, 26): EXTRA[(x, 22)] = '.'           # untere Strasse endet beim Händler
+EXTRA[(23, 9)] = 'N'   # Mädchen
+for (x, y), c in EXTRA.items():
+    if R[y][x] not in 'H3': R[y][x] = c
 lines = block.split('\n'); out = []; k = 0
 for ln in lines:
     m = re.match(r"(\s*)'([^']*)',(.*)", ln)
