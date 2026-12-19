@@ -149,6 +149,8 @@ input,textarea{font:inherit;color:var(--ink);background:#0007;border:calc(var(--
 <script src="/shared.js"></script>
 <script>
 'use strict';
+// Bilder: WebP mit Versions-Kennung (vom Server eingesetzt), damit der Browser sie dauerhaft zwischenspeichern darf
+const SP = n => '/sprites/' + n + '.webp' + (window.AV && AV[n] ? '?v=' + AV[n] : '');
 const S = window.NEO, $ = id => document.getElementById(id);
 let W = 180, H = 320, wide = false;
 let SC = 3; const TS = 16;
@@ -368,7 +370,7 @@ const mapCache = {};
 // ---- Startdorf in HD: Bodenkacheln, Wege, Platz + Objekte (Bäume, Zäune, Brunnen) ----
 const DORF = { m: {"g0":[3,3,96,96],"g1":[107,3,96,96],"g2":[211,3,96,96],"g3":[315,3,96,96],"dirt":[419,3,96,96],"pv":[523,3,96,96],"ph":[627,3,96,96],"px":[731,3,96,96],"pl":[835,3,96,96],"pb":[939,3,96,96],"pq":[1043,3,96,96],"pc":[1147,3,96,96],"pi":[1251,3,96,96],"tree0":[1352,0,190,191],"tree1":[0,193,160,243],"tree2":[162,193,190,195],"tree3":[354,193,190,208],"tree4":[546,193,190,199],"tree5":[738,193,190,209],"fence0":[930,193,220,113],"fence1":[1152,193,100,176],"fence2":[1254,193,110,127],"fence3":[1366,193,110,126],"fence4":[0,438,190,148],"fence5":[192,438,180,134],"fence6":[374,438,200,128],"fence7":[576,438,75,134],"brunnen":[653,438,460,511]} };
 DORF.img = new Image(); DORF.img.onload = () => { DORF.ok = true; for (const k in mapCache) delete mapCache[k]; };
-DORF.img.src = (window.HD_INLINE && HD_INLINE.dorf) || '/sprites/dorf.png';
+DORF.img.src = (window.HD_INLINE && HD_INLINE.dorf) || SP('dorf');
 const dorfHD = m => m === 'town' && DORF.ok;
 // Teilstück einer Atlas-Kachel zeichnen: Quelle in Kachel-Anteilen (0..1), Ziel in Spielpixeln
 function dq(q, k, u0, v0, u1, v1, x, y, w, h) {
@@ -433,11 +435,11 @@ function drawProp(p, ox, oy) {
   x.restore();
 }
 // Innenräume als ganzes Bild (statt Kacheln); over = Teil, der vor Figuren liegt (Theke)
-const ROOMS = { smith: { src: 'sprites/schmiede_innen.jpg', over: { src: 'sprites/schmiede_theke.png', x: 297, y: 265, w: 659, h: 130, row: 2.9 }, w: 1252, h: 1079 },
-  shop: { src: 'sprites/laden_innen.jpg', over: { src: 'sprites/laden_theke.png', x: 335, y: 270, w: 662, h: 125, row: 2.9 }, w: 1327, h: 1096 },
-  inn: { src: 'sprites/gasthaus_innen.jpg', over: { src: 'sprites/gasthaus_theke.png', x: 344, y: 298, w: 628, h: 142, row: 2.9 }, w: 1315, h: 1196 },
-  inn2: { src: 'sprites/gasthaus_flur.jpg', over: { src: 'sprites/gasthaus_pult.png', x: 1013, y: 456, w: 154, h: 194, row: 2.9 }, w: 1860, h: 846 },
-  room: { src: 'sprites/gasthaus_zimmer.jpg', w: 1536, h: 1024 } };
+const ROOMS = { smith: { src: SP('schmiede_innen'), over: { src: SP('schmiede_theke'), x: 297, y: 265, w: 659, h: 130, row: 2.9 }, w: 1252, h: 1079 },
+  shop: { src: SP('laden_innen'), over: { src: SP('laden_theke'), x: 335, y: 270, w: 662, h: 125, row: 2.9 }, w: 1327, h: 1096 },
+  inn: { src: SP('gasthaus_innen'), over: { src: SP('gasthaus_theke'), x: 344, y: 298, w: 628, h: 142, row: 2.9 }, w: 1315, h: 1196 },
+  inn2: { src: SP('gasthaus_flur'), over: { src: SP('gasthaus_pult'), x: 1013, y: 456, w: 154, h: 194, row: 2.9 }, w: 1860, h: 846 },
+  room: { src: SP('gasthaus_zimmer'), w: 1536, h: 1024 } };
 function roomImg(m) {
   const r = ROOMS[m]; if (!r) return null;
   if (!r.img) { r.img = new Image(); r.img.onload = () => r.ok = true; r.img.src = r.src; if (r.over) { r.over.img = new Image(); r.over.img.onload = () => r.over.ok = true; r.over.img.src = r.over.src; } }
@@ -484,13 +486,16 @@ const HD = {   // je Figur: Atlas, Höhe im Spiel (H, Spielpixel Kopf bis Fuss)
   schmied: { file: 'schmied', H: 22.1, nomask: true, m: {"h":196,"f":{"r0_0":[0,0,95,196,56.9,196.3],"r0_1":[97,0,96,198,56.9,197.7],"r0_2":[195,0,95,196,56.9,195.7],"r0_3":[292,0,96,196,56.9,196.3],"r1_0":[390,0,96,197,56.9,197.0],"r1_1":[488,0,118,198,56.3,198.3],"r1_2":[608,0,108,198,53.0,198.3],"r1_3":[718,0,98,197,56.9,197.0],"r2_0":[818,0,95,196,56.9,196.3],"r2_1":[915,0,86,197,52.4,197.0],"r2_2":[1003,0,111,191,66.8,191.1],"r2_3":[1116,0,96,197,56.9,197.0],"r3_0":[1214,0,95,197,56.9,197.0],"r3_1":[1311,0,96,198,56.9,198.3],"r3_2":[1409,0,95,196,56.9,195.7],"r3_3":[1506,0,95,197,56.9,197.0]},"a":{"idle_d":["r0_0","r0_1","r0_0","r0_3","r3_0","r0_2","r3_1","r3_3"],"talk":["r1_0","r1_2","r1_2","r1_2","r1_1","r1_1","r1_1","r1_3"],"hammer":["r2_0","r2_1","r2_1","r2_1","r2_0","r2_3"]}} },
   haendler: { file: 'haendler_npc', H: 21.2, nomask: true, m: {"h":197,"f":{"r0_0":[0,0,79,197,39.9,197.7],"r0_1":[81,0,79,197,39.9,197.7],"r0_2":[162,0,79,197,39.9,197.7],"r0_3":[243,0,79,198,39.9,197.7],"r1_0":[324,0,80,197,39.9,197.0],"r1_1":[406,0,97,197,38.6,197.0],"r1_2":[505,0,88,197,36.6,197.0],"r1_3":[595,0,79,197,39.9,197.0],"r2_0":[676,0,79,197,39.3,197.7],"r2_1":[757,0,79,197,42.6,197.7],"r2_2":[838,0,87,197,49.9,197.7],"r2_3":[927,0,79,197,39.9,197.7],"r3_0":[1008,0,79,197,39.3,197.0],"r3_1":[1089,0,80,197,39.9,197.0],"r3_2":[1171,0,79,197,39.3,197.0],"r3_3":[1252,0,79,197,39.9,197.0]},"a":{"idle_d":["r0_0","r0_1","r0_0","r0_3","r3_0","r0_2","r3_1","r3_3"],"talk":["r1_0","r1_2","r1_2","r1_2","r1_1","r1_1","r1_1","r1_3"],"give":["r2_0","r2_2","r2_2","r2_2","r2_2","r2_3"]}} },
   wirtin: { file: 'wirtin', H: 20.9, nomask: true, m: {"h":197,"f":{"r0_0":[0,0,79,197,41.7,196.7],"r0_1":[81,0,80,199,42.3,199.3],"r0_2":[163,0,80,197,42.3,196.7],"r0_3":[245,0,80,197,42.3,196.7],"r1_0":[327,0,79,197,41.7,196.7],"r1_1":[408,0,92,199,39.7,198.6],"r1_2":[502,0,90,199,39.1,198.6],"r1_3":[594,0,80,199,41.7,198.6],"r2_0":[676,0,79,197,41.7,196.7],"r2_1":[757,0,85,199,48.2,198.6],"r2_2":[844,0,86,198,50.1,198.0],"r2_3":[932,0,80,197,42.3,197.3],"r3_0":[1014,0,79,197,41.7,196.7],"r3_1":[1095,0,80,199,42.3,198.6],"r3_2":[1177,0,79,197,41.7,196.7],"r3_3":[1258,0,80,197,42.3,196.7]},"a":{"idle_d":["r0_0","r0_1","r0_0","r0_3","r3_0","r0_2","r3_1","r3_3"],"talk":["r1_0","r1_2","r1_2","r1_2","r1_1","r1_1","r1_1","r1_3"],"give":["r2_0","r2_2","r2_2","r2_2","r2_2","r2_3"]}} },
+  aelteste: { file: 'aelteste', H: 20.2, nomask: true, m: {"h":196,"f":{"r0_0":[0,0,76,196,38.2,196.4],"r0_1":[78,0,76,197,38.2,197.0],"r0_2":[156,0,76,196,38.2,196.4],"r0_3":[234,0,76,196,38.2,196.4],"r1_0":[312,0,75,197,37.6,197.0],"r1_1":[389,0,84,198,36.9,197.6],"r1_2":[475,0,82,197,36.3,197.0],"r1_3":[559,0,79,197,38.2,197.0],"r2_0":[640,0,76,197,38.2,197.0],"r2_1":[718,0,93,197,38.9,197.0],"r2_2":[813,0,93,197,36.9,197.0],"r2_3":[908,0,76,197,38.2,197.0],"r3_0":[986,0,76,197,38.2,197.0],"r3_1":[1064,0,76,198,38.2,197.6],"r3_2":[1142,0,76,196,38.2,196.4],"r3_3":[1220,0,75,196,38.2,196.4]},"a":{"idle_d":["r0_0","r0_1","r0_0","r0_3","r3_0","r0_2","r3_1","r3_3"],"talk":["r1_0","r1_2","r1_2","r1_2","r1_1","r1_1","r1_1","r1_3"],"give":["r2_0","r2_2","r2_2","r2_2","r2_2","r2_3"]}} },
+  bursche: { file: 'bursche', H: 21.3, nomask: true, m: {"h":196,"f":{"r0_0":[0,0,67,196,34.1,196.3],"r0_1":[69,0,68,197,34.1,197.0],"r0_2":[139,0,68,196,34.7,195.7],"r0_3":[209,0,67,196,34.1,195.7],"r1_0":[278,0,67,198,34.1,197.7],"r1_1":[347,0,79,198,32.1,197.7],"r1_2":[428,0,81,197,30.7,197.0],"r1_3":[511,0,74,198,33.4,197.7],"r2_0":[587,0,67,197,34.1,197.0],"r2_1":[656,0,92,197,34.1,197.0],"r2_2":[750,0,93,197,32.1,197.0],"r2_3":[845,0,67,197,34.1,197.0],"r3_0":[914,0,67,197,34.1,197.0],"r3_1":[983,0,68,198,34.1,197.7],"r3_2":[1053,0,67,198,34.7,197.7],"r3_3":[1122,0,67,197,34.1,197.0]},"a":{"idle_d":["r0_0","r0_1","r0_0","r0_3","r3_0","r0_2","r3_1","r3_3"],"talk":["r1_0","r1_2","r1_2","r1_2","r1_1","r1_1","r1_1","r1_3"],"give":["r2_0","r2_2","r2_2","r2_2","r2_2","r2_3"]}} },
+  maedchen: { file: 'maedchen', H: 20.7, nomask: true, m: {"h":196,"f":{"r0_0":[0,0,81,196,41.4,197.0],"r0_1":[83,0,81,196,41.4,197.0],"r0_2":[166,0,81,196,41.4,197.0],"r0_3":[249,0,81,197,40.7,197.0],"r1_0":[332,0,81,197,41.4,197.0],"r1_1":[415,0,91,197,39.4,197.0],"r1_2":[508,0,84,197,38.7,197.0],"r1_3":[594,0,87,197,40.1,197.0],"r2_0":[683,0,81,198,41.4,197.7],"r2_1":[766,0,97,198,41.4,197.7],"r2_2":[865,0,97,198,38.7,197.7],"r2_3":[964,0,81,198,40.7,197.7],"r3_0":[1047,0,81,197,41.4,197.0],"r3_1":[1130,0,81,197,41.4,197.0],"r3_2":[1213,0,81,197,41.4,197.0],"r3_3":[1296,0,81,197,41.4,197.0]},"a":{"idle_d":["r0_0","r0_1","r0_0","r0_3","r3_0","r0_2","r3_1","r3_3"],"talk":["r1_0","r1_2","r1_2","r1_2","r1_1","r1_1","r1_1","r1_3"],"give":["r2_0","r2_2","r2_2","r2_2","r2_2","r2_3"]}} },
 };
 function hdLoad(k) {   // Bild und Haarmaske erst laden, wenn die Figur gebraucht wird
   const s = HD[k]; if (s.img) return; s.img = new Image(); s.img.onload = () => s.ok = true;
-  s.img.src = (window.HD_INLINE && HD_INLINE[k]) || '/sprites/' + s.file + '.png';
+  s.img.src = (window.HD_INLINE && HD_INLINE[k]) || SP(s.file);
   if (s.nomask) return;   // Händler: keine Haarfarbe
   s.mask = new Image(); s.mask.onload = () => s.mok = true;
-  s.mask.src = (window.HD_INLINE && HD_INLINE[k + '_haar']) || '/sprites/' + s.file + '_haar.png';
+  s.mask.src = (window.HD_INLINE && HD_INLINE[k + '_haar']) || SP(s.file + '_haar');
 }
 // Haare umfärben: Helligkeit des Originals bleibt (Schatten, Glanz), nur der Farbton wechselt. Ergebnis wird je Farbe zwischengespeichert.
 function hdHair(s, hc) {
@@ -799,7 +804,12 @@ function tryStep(d) {
   const r = S.step(mapId, px, py, d, me.flags, blk);
   pd = d;
   send({ t: 'move', d });
-  if (!r || !r.ok) { held = null; lastStep = now + 250; return 'bump'; }
+  if (!r || !r.ok) {
+    held = null; lastStep = now + 250;
+    const D = S.DIRS[d], tx = px + D[0], ty = py + D[1], key = S.tile(mapId, tx, ty) + '@' + tx + ',' + ty;
+    if (NPCHD[key] && NPCHD[key].map === mapId) npcAct = { k: 'talk', t: now, map: mapId, who: key };   // Dorfbewohner winkt beim Ansprechen
+    return 'bump';
+  }
   tw = { fx: px, fy: py, t0: now, dur: 150 };
   px = r.x; py = r.y; if (r.blk) blk = r.blk;
   if (r.exit) waitMap = true, setTimeout(() => waitMap = false, 2500);
@@ -912,7 +922,7 @@ addEventListener('keyup', e => { if (KEYS[e.key] === held) held = null; });
 
 // ===================== Zeichnen =====================
 function drawWorld(t) {
-  if (!drawWorld.pre) { drawWorld.pre = 1; roomImg('smith'); roomImg('shop'); roomImg('inn'); roomImg('inn2'); roomImg('room'); hdLoad('schmied'); hdLoad('haendler'); hdLoad('wirtin'); }   // Schmiede-Bilder früh laden, damit beim Eintreten nichts Altes aufblitzt
+  if (!drawWorld.pre) { drawWorld.pre = 1; roomImg('smith'); roomImg('shop'); roomImg('inn'); roomImg('inn2'); roomImg('room'); hdLoad('schmied'); hdLoad('haendler'); hdLoad('wirtin'); hdLoad('bursche'); hdLoad('maedchen'); hdLoad('aelteste'); }   // Schmiede-Bilder früh laden, damit beim Eintreten nichts Altes aufblitzt
   const M = S.MAPS[mapId], mw = M.rows[0].length * TS, mh = M.rows.length * TS;
   let rx = px, ry = py;
   if (tw) { const k = Math.min(1, (t - tw.t0) / tw.dur); rx = tw.fx + (px - tw.fx) * k; ry = tw.fy + (py - tw.fy) * k; if (k >= 1) tw = null; }
@@ -929,7 +939,7 @@ function drawWorld(t) {
   for (let Y = y0; Y < y0 + Math.ceil(H / TS) + 2; Y++) for (let X = x0; X < x0 + Math.ceil(W / TS) + 2; X++) if (S.tile(mapId, X, Y) === '~' && mapId !== 'town') { const p = (t / 600 + hash(X, Y, 9) * 6) % 6; if (p < 1) { x.fillStyle = '#ffffffa0'; x.fillRect(X * TS + ox + 3 + p * 6, Y * TS + oy + 6 + hash(X, Y, 2) * 6, 3, 1); } }
   const ents = [];
   // Händler & Bewohner
-  M.rows.forEach((row, Y) => { for (let X = 0; X < row.length; X++) { const ch = row[X]; if (NPCPAL[ch]) ents.push({ y: Y, f: () => (NPCHD[ch] && NPCHD[ch].map === mapId && (drawNpcHd(ch, X * TS + ox, Y * TS + oy) || true)) || drawChar(NPCPAL[ch], 'd', 0, X * TS + ox, Y * TS + oy, null) }); } });
+  M.rows.forEach((row, Y) => { for (let X = 0; X < row.length; X++) { const ch = row[X]; if (NPCPAL[ch]) { const key = NPCHD[ch + '@' + X + ',' + Y] ? ch + '@' + X + ',' + Y : ch; ents.push({ y: Y, f: () => (NPCHD[key] && NPCHD[key].map === mapId && (drawNpcHd(key, X * TS + ox, Y * TS + oy) || true)) || drawChar(NPCPAL[ch], 'd', 0, X * TS + ox, Y * TS + oy, null) }); } } });
   if (mapId === 'inn2') M.rows.forEach((row, Y) => { for (let X = 0; X < row.length; X++) if (row[X] === 'G') ents.push({ y: Y - 0.01, f: () => ROOMS.inn2.ok ? drawCandle(X * TS + ox + 12, Y * TS + oy - 3.4, t, true) : drawCandle(X * TS + ox + 14, Y * TS + oy + 2, t) }); });
   M.rows.forEach((row, Y) => { for (let X = 0; X < row.length; X++) if (row[X] === 'P') ents.push({ y: Y, f: () => drawMailbox(X * TS + ox + 8, Y * TS + oy + 15) }); });
   const RO = mapId in ROOMS && roomImg(mapId);
@@ -952,7 +962,8 @@ function drawWorld(t) {
   if (joy && joy.on) { x.fillStyle = 'rgba(255,255,255,.12)'; x.beginPath(); x.arc(joy.ox, joy.oy, 16, 0, 7); x.fill(); const dx = joy.x - joy.ox, dy = joy.y - joy.oy, m = Math.hypot(dx, dy) || 1, k = Math.min(1, 14 / m); x.fillStyle = 'rgba(255,255,255,.35)'; x.beginPath(); x.arc(joy.ox + dx * k, joy.oy + dy * k, 7, 0, 7); x.fill(); }
 }
 // Händler als HD-Figuren (nur Anzeige): Winken beim Ansprechen, eigene Bewegung beim Kauf
-const NPCHD = { W: { k: 'schmied', map: 'smith', dy: 12, buy: 'hammer' }, S: { k: 'haendler', map: 'shop', dy: 12, buy: 'give' }, I: { k: 'wirtin', map: 'inn', dy: 12, buy: 'give' } };
+const NPCHD = { W: { k: 'schmied', map: 'smith', dy: 12, buy: 'hammer' }, S: { k: 'haendler', map: 'shop', dy: 12, buy: 'give' }, I: { k: 'wirtin', map: 'inn', dy: 12, buy: 'give' },
+  'N@4,11': { k: 'bursche', map: 'town', dy: 15.5 }, 'N@25,12': { k: 'maedchen', map: 'town', dy: 15.5 }, 'Q@11,13': { k: 'aelteste', map: 'town', dy: 15.5 } };
 let npcAct = null;
 function drawCandle(cx, cy, t, glowOnly) {   // Kerze am Gästebuch: flackernde Flamme mit warmem Schein
   const fl = 0.8 + Math.sin(t / 180) * 0.1 + Math.sin(t / 47) * 0.06;
@@ -964,7 +975,7 @@ function drawCandle(cx, cy, t, glowOnly) {   // Kerze am Gästebuch: flackernde 
   x.fillStyle = `rgba(255,245,200,${fl})`; x.fillRect(cx - 0.4, cy - 1.4, 0.8, 1.2);
   x.restore();
 }
-const MAILBOX = new Image(); MAILBOX.src = 'sprites/briefkasten.png';
+const MAILBOX = new Image(); MAILBOX.src = SP('briefkasten');
 function drawMailbox(cx, by) {   // Briefkasten: Bild vom Besitzer (blaues Dach, Hirsch-Wappen); solange es lädt, die gezeichnete Ersatzform
   x.save(); x.imageSmoothingEnabled = true;
   x.fillStyle = '#0005'; x.beginPath(); x.ellipse(cx, by, 5, 1.6, 0, 0, 7); x.fill();
@@ -984,7 +995,7 @@ function drawMailbox(cx, by) {   // Briefkasten: Bild vom Besitzer (blaues Dach,
 function drawNpcHd(ch, X, Y) {   // false = noch nicht geladen
   const n = NPCHD[ch], s = HD[n.k]; hdLoad(n.k); if (!s.ok) return false;
   const now = performance.now(); let a = 'idle_d', i = Math.floor(now / 450);
-  if (npcAct && npcAct.map === mapId) { const d = npcAct.k === 'talk' ? 380 : 170, l = s.m.a[npcAct.k], j = Math.floor((now - npcAct.t) / d); if (l && j < l.length) { a = npcAct.k; i = j; } else npcAct = null; }
+  if (npcAct && npcAct.map === mapId && (!npcAct.who || npcAct.who === ch)) { const d = npcAct.k === 'talk' ? 380 : 170, l = s.m.a[npcAct.k], j = Math.floor((now - npcAct.t) / d); if (l && j < l.length) { a = npcAct.k; i = j; } else npcAct = null; }
   x.save();
   if (n.clip) { x.beginPath(); x.rect(X - 40, Y - 60, 96, 60 + TS + 3); x.clip(); }   // alte Kachel-Theke: Unterkörper verdeckt
   hdDraw(x, s, a, i, X + 8, Y + n.dy, 1);
@@ -1436,7 +1447,7 @@ async function battleTurn(m) {
 }
 // ---- eigene Figur im Kampf (nur wenn ein HD-Sprite existiert) ----
 const HERO_DUR = { attack: 110, cast: 170, hit: 140, death: 260 };
-const DAGGER = new Image(); DAGGER.onload = () => DAGGER.ok = true; DAGGER.src = 'sprites/dolch.png';   // fliegender Dolch (Schurken)
+const DAGGER = new Image(); DAGGER.onload = () => DAGGER.ok = true; DAGGER.src = SP('dolch');   // fliegender Dolch (Schurken)
 function myHd() { return me && hdFor(palFor({ cls: me.cls, sex: me.sex, hair: me.hair })); }
 function heroAnim(k) { if (B && myHd() && !(B.ha && B.ha.k === 'death')) B.ha = { k, t0: performance.now() }; }
 function heroFx(k, from, to, delay, dur) { if (B && myHd()) (B.hfx = B.hfx || []).push({ k, from, to, t0: performance.now() + (delay || 0), dur }); }
@@ -1496,7 +1507,7 @@ function buildings(m) {
 }
 const BLDI = {};
 function bldImg(n) {
-  let b = BLDI[n]; if (!b) { b = BLDI[n] = { im: new Image() }; b.im.onload = () => b.ok = true; b.im.src = (window.HD_INLINE && HD_INLINE[n]) || '/sprites/' + n + '.png'; }
+  let b = BLDI[n]; if (!b) { b = BLDI[n] = { im: new Image() }; b.im.onload = () => b.ok = true; b.im.src = (window.HD_INLINE && HD_INLINE[n]) || SP(n); }
   return b.ok ? b.im : null;
 }
 function hitEnemy(i, d) { const e = B.en[i]; if (!e) return; e.fl = performance.now(); e.shown = Math.max(0, e.shown - d); B.pops.push({ t: i, v: d, c: '#fff', t0: performance.now() }); }
@@ -1568,9 +1579,9 @@ function drawBattle(t) {
 // ===================== Hauptschleife =====================
 // Startbildschirm: Hintergrund je Format (Handy hoch, PC breit), Logo separat darüber
 const START = {
-  handy: { src: 'sprites/start_handy.jpg', w: 941, h: 1672, lx: 470, ly: 330, lw: 900 },   // lx/ly/lw: Mitte und Breite des Logos im Bild (freier Himmel)
-  pc: { src: 'sprites/start_pc.jpg', w: 1672, h: 941, lx: 836, ly: 112, lw: 640 },
-  logo: { src: 'sprites/logo.webp', w: 1200, h: 400 }
+  handy: { src: SP('start_handy'), w: 941, h: 1672, lx: 470, ly: 330, lw: 900 },   // lx/ly/lw: Mitte und Breite des Logos im Bild (freier Himmel)
+  pc: { src: SP('start_pc'), w: 1672, h: 941, lx: 836, ly: 112, lw: 640 },
+  logo: { src: SP('logo'), w: 1200, h: 400 }
 };
 for (const k in START) { const o = START[k]; o.img = new Image(); o.img.onload = () => { o.ok = true; }; o.img.src = o.src; }
 function drawTitle(t) {

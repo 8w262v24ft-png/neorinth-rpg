@@ -231,7 +231,7 @@ const MAPS_ = {
     talk: {
       '4,11': 'Die Moosgrotte liegt im Nordosten. Man sagt, ein Hebel öffne ihre Tore.',
       '25,12': 'Andere Abenteurer handeln gern. Tippe im Menü auf »Spieler«, um zu handeln oder ein Duell zu fordern.',
-      '11,13': 'Ältester: Der Grottenwächter ist erwacht! Rüste dich bei Schmied und Händler aus und besiege ihn.',
+      '11,13': 'Älteste: Der Grottenwächter ist erwacht! Rüste dich bei Schmied und Händler aus und besiege ihn.',
     },
   },
   over: {

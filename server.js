@@ -3,6 +3,7 @@ import http from 'http';
 import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
+import zlib from 'zlib';
 import { fileURLToPath } from 'url';
 
 const DIR = path.dirname(fileURLToPath(import.meta.url));
@@ -293,7 +294,20 @@ async function walletInfo(c) {
 }
 
 // ---------------- HTTP ----------------
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.png': 'image/png', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.css': 'text/css' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.css': 'text/css' };
+// Versions-Kennungen: Inhalt-Hash je Datei. Mit ?v=… darf der Browser die Datei ein Jahr behalten (immutable),
+// index.html bleibt no-cache und bekommt die aktuellen Kennungen eingesetzt. Text wird gzip-komprimiert.
+const hash8 = b => crypto.createHash('sha1').update(b).digest('hex').slice(0, 8);
+const ASSET = (() => {
+  const av = {}, dir = path.join(PUB, 'sprites');
+  for (const f of fs.readdirSync(dir)) if (f.endsWith('.webp')) av[f.slice(0, -5)] = hash8(fs.readFileSync(path.join(dir, f)));
+  const sj = hash8(fs.readFileSync(path.join(PUB, 'shared.js')));
+  const html = fs.readFileSync(path.join(PUB, 'index.html'), 'utf8')
+    .replace('<script src="/shared.js"></script>', '<script>window.AV=' + JSON.stringify(av) + '</script><script src="/shared.js?v=' + sj + '"></script>');
+  const buf = Buffer.from(html);
+  return { html: buf, htmlGz: zlib.gzipSync(buf, { level: 9 }), htmlTag: '"' + hash8(buf) + '"' };
+})();
+const GZ = new Map();   // gzip-Cache für Textdateien (Pfad+ETag)
 function json(res, code, o) { res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(o)); }
 function body(req) {
   return new Promise((ok, no) => {
@@ -320,11 +334,23 @@ const server = http.createServer(async (req, res) => {
       const { address } = await body(req); return json(res, 200, newSession(String(address)));
     }
     let f = url.pathname === '/' ? '/index.html' : url.pathname;
+    const gzOk = /\bgzip\b/.test(req.headers['accept-encoding'] || '');
+    if (f === '/index.html') {   // mit eingesetzten Versions-Kennungen
+      const head = { 'content-type': TYPES['.html'], 'cache-control': 'no-cache', etag: ASSET.htmlTag, vary: 'Accept-Encoding' };
+      if (req.headers['if-none-match'] === ASSET.htmlTag) { res.writeHead(304, head); return res.end(); }
+      if (gzOk) head['content-encoding'] = 'gzip';
+      res.writeHead(200, head); return res.end(gzOk ? ASSET.htmlGz : ASSET.html);
+    }
     const fp = path.join(PUB, path.normalize(decodeURIComponent(f)));
     if (!fp.startsWith(PUB + path.sep) || !fs.existsSync(fp) || !fs.statSync(fp).isFile()) { res.writeHead(404); return res.end('Nicht gefunden'); }
     const st = fs.statSync(fp), etag = '"' + st.size.toString(36) + '-' + Math.floor(st.mtimeMs).toString(36) + '"';
-    const head = { 'content-type': TYPES[path.extname(fp)] || 'application/octet-stream', 'cache-control': 'no-cache', etag };
+    const ext = path.extname(fp), head = { 'content-type': TYPES[ext] || 'application/octet-stream', etag,
+      'cache-control': url.searchParams.has('v') ? 'public, max-age=31536000, immutable' : 'no-cache' };
     if (req.headers['if-none-match'] === etag) { res.writeHead(304, head); return res.end(); }   // unverändert: Browser nimmt seine Kopie
+    if (gzOk && (ext === '.js' || ext === '.json' || ext === '.css')) {
+      const k = fp + etag; let z = GZ.get(k); if (!z) { z = zlib.gzipSync(fs.readFileSync(fp), { level: 9 }); GZ.set(k, z); }
+      head['content-encoding'] = 'gzip'; head.vary = 'Accept-Encoding'; res.writeHead(200, head); return res.end(z);
+    }
     res.writeHead(200, head);
     fs.createReadStream(fp).pipe(res);
   } catch (e) { json(res, 400, { error: 'Fehlerhafte Anfrage.' }); }
