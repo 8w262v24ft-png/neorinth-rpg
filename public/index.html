@@ -442,7 +442,7 @@ function paintTile(q, m, X, Y, f) {
     case '#': return wallTile(q, X, Y, m);
     case '_': case '-': case 'B': return floorTile(q, X, Y, m);
     case 'R': return roofTile(q, X, Y, m);
-    case 'H': case '2': case '3': case '4': case '5': return m === 'town' ? grassTile(q, X, Y, m) : houseTile(q, X, Y, m);   // Stadt: Häuser kommen als Bild darüber
+    case 'H': case '2': case '3': case '4': case '5': case '6': return m === 'town' ? grassTile(q, X, Y, m) : houseTile(q, X, Y, m);   // Stadt: Häuser kommen als Bild darüber
     case 'F': return fenceTile(q, X, Y, m);
     case 'Z': return townIcon(q, X, Y, m);
     case 'Y': return caveTile(q, X, Y, m);
@@ -533,7 +533,8 @@ const ROOMS = { smith: { src: SP('schmiede_innen'), over: { src: SP('schmiede_th
   inn: { src: SP('gasthaus_innen'), over: { src: SP('gasthaus_theke'), x: 344, y: 298, w: 628, h: 142, row: 2.9 }, w: 1315, h: 1196 },
   inn2: { src: SP('gasthaus_flur'), over: { src: SP('gasthaus_pult'), x: 1013, y: 456, w: 154, h: 194, row: 2.9 }, w: 1860, h: 846 },
   room: { src: SP('gasthaus_zimmer'), w: 1536, h: 1024 },
-  house: { src: SP('wohnhaus_innen'), w: 1388, h: 1133 } };
+  house: { src: SP('wohnhaus_innen'), w: 1388, h: 1133 },
+  church: { src: SP('kirche_innen'), w: 1429, h: 1100 } };
 function roomImg(m) {
   const r = ROOMS[m]; if (!r) return null;
   if (!r.img) { r.img = new Image(); r.img.onload = () => r.ok = true; r.img.src = r.src; if (r.over) { r.over.img = new Image(); r.over.img.onload = () => r.over.ok = true; r.over.img.src = r.over.src; } }
@@ -1038,7 +1039,7 @@ addEventListener('keyup', e => { if (KEYS[e.key] === held) held = null; });
 
 // ===================== Zeichnen =====================
 function drawWorld(t) {
-  if (!drawWorld.pre) { drawWorld.pre = 1; roomImg('smith'); roomImg('shop'); roomImg('inn'); roomImg('inn2'); roomImg('room'); roomImg('house'); hdLoad('schmied'); hdLoad('bewohnerin'); hdLoad('haendler'); hdLoad('wirtin'); hdLoad('bursche'); hdLoad('maedchen'); hdLoad('aelteste'); }   // Schmiede-Bilder früh laden, damit beim Eintreten nichts Altes aufblitzt
+  if (!drawWorld.pre) { drawWorld.pre = 1; roomImg('smith'); roomImg('shop'); roomImg('inn'); roomImg('inn2'); roomImg('room'); roomImg('house'); roomImg('church'); hdLoad('schmied'); hdLoad('bewohnerin'); hdLoad('haendler'); hdLoad('wirtin'); hdLoad('bursche'); hdLoad('maedchen'); hdLoad('aelteste'); }   // Schmiede-Bilder früh laden, damit beim Eintreten nichts Altes aufblitzt
   const M = S.MAPS[mapId], mw = M.rows[0].length * TS, mh = M.rows.length * TS;
   let rx = px, ry = py;
   if (tw) { const k = Math.min(1, (t - tw.t0) / tw.dur); rx = tw.fx + (px - tw.fx) * k; ry = tw.fy + (py - tw.fy) * k; if (k >= 1) tw = null; }
@@ -1079,7 +1080,7 @@ function drawWorld(t) {
 }
 // Händler als HD-Figuren (nur Anzeige): Winken beim Ansprechen, eigene Bewegung beim Kauf
 const NPCHD = { W: { k: 'schmied', map: 'smith', dy: 12, buy: 'hammer' }, S: { k: 'haendler', map: 'shop', dy: 12, buy: 'give' }, I: { k: 'wirtin', map: 'inn', dy: 12, buy: 'give' },
-  'N@4,11': { k: 'bursche', map: 'town', dy: 15.5 }, 'N@25,12': { k: 'maedchen', map: 'town', dy: 15.5 }, 'Q@11,13': { k: 'aelteste', map: 'town', dy: 15.5 },
+  'N@4,11': { k: 'bursche', map: 'town', dy: 15.5 }, 'N@23,9': { k: 'maedchen', map: 'town', dy: 15.5 }, 'Q@11,13': { k: 'aelteste', map: 'town', dy: 15.5 },
   'N@6,5': { k: 'bewohnerin', map: 'house', dy: 15.5 } };
 let npcAct = null;
 function drawCandle(cx, cy, t, glowOnly) {   // Kerze am Gästebuch: flackernde Flamme mit warmem Schein
@@ -1536,7 +1537,7 @@ function rmFog(r) {   // Nebel über der Gebietskarte: nur Erkundetes, entdeckte
   return f0;
 }
 function wmLocal() {   // Ortskarte: aktuelle Karte, in Häusern das Dorf mit Standort an der Haustür
-  const door = { inn: '2', inn2: '2', shop: '3', smith: '4', house: '5' }[S.base(mapId) === 'room' ? 'inn' : mapId];
+  const door = { inn: '2', inn2: '2', shop: '3', smith: '4', house: '5', church: '6' }[S.base(mapId) === 'room' ? 'inn' : mapId];
   if (door) { const R = S.MAPS.town.rows; for (let y = 0; y < R.length; y++) { const xx = R[y].indexOf(door); if (xx >= 0) return { m: 'town', x: xx, y: y + 1 }; } }
   if (mapId === 'dun') { const R = S.MAPS.over.rows; for (let y = 0; y < R.length; y++) { const xx = R[y].indexOf('Y'); if (xx >= 0) return { m: 'over', x: xx, y }; } }
   if (S.MAPS[mapId] && !S.isHome(mapId)) return { m: mapId, x: px, y: py };
@@ -1927,10 +1928,11 @@ function drawHero(now) {
   }
 }
 // ---- Gebäude als Bilder (Stadt). Grundfläche = zusammenhängende H-Felder der Karte ----
-const BLD_IMG = { '2': ['gasthaus', 0.566], '3': ['haendler', 0.557], '4': ['schmiede', 0.527], '5': ['wohnhaus', 0.498], '': ['haeuschen', 0.5] };   // Bild, Türmitte (Anteil der Breite)
-const BLD_SIZE = {"gasthaus": [560, 467], "schmiede": [560, 498], "haendler": [560, 496], "wohnhaus": [560, 510], "haeuschen": [560, 540]};
+const BLD_IMG = { '2': ['gasthaus', 0.566], '3': ['haendler', 0.557], '4': ['schmiede', 0.527], '5': ['wohnhaus', 0.498], '6': ['kirche', 0.5], '': ['haeuschen', 0.5] };   // Bild, Türmitte (Anteil der Breite)
+const BLD_SIZE = {"gasthaus": [560, 467], "schmiede": [560, 498], "haendler": [560, 496], "wohnhaus": [560, 510], "haeuschen": [560, 540], "kirche": [560, 601]};
 // Häuser der Stadt: Bild, Breite in Feldern, Tür (unterste Reihe). Die Sperrfelder (H) in TOWN folgen der Bildform.
-const BLD_TOWN = [['gasthaus', 8, 5, 7, '2'], ['haendler', 7, 14, 6, '3'], ['schmiede', 7, 25, 7, '4'], ['wohnhaus', 6, 3, 20, '5'], ['haeuschen', 5, 25, 20, ''],
+const BLD_TOWN = [['gasthaus', 8, 5, 7, '2'], ['kirche', 7, 14, 7, '6'], ['schmiede', 7, 25, 7, '4'], ['haendler', 6, 25, 15, '3'],   // Lage wie auf der Gebietskarte: Kapelle hinter dem Platz; Sperrfelder mit tools/town_layout.py
+  ['wohnhaus', 6, 3, 20, '5'], ['haeuschen', 5, 25, 20, ''],
   ['haeuschen', 5, 11, 20, '', 1], ['wohnhaus', 5, 18, 20, '', 1]];   // zwei weitere Wohnhäuser (gespiegelt, nicht begehbar), damit Elmsfeld zur Gebietskarte passt
 const bldCache = {};
 function buildings(m) {
