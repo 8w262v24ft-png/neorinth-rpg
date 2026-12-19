@@ -43,6 +43,10 @@
     <p id="msg"></p>
     <section><h2>Spieler online</h2><div id="online"></div>
       <div class="form"><input id="say" maxlength="200" placeholder="Ansage an alle Spieler"><button id="btnSay">Senden</button></div></section>
+    <section><h2>Tickets</h2>
+      <div class="btns" style="margin-bottom:6px"><button id="tkOpen" class="gold">Offen</button><button id="tkAllB">Alle</button></div>
+      <div id="tklist"></div>
+      <div id="tkview" class="hidden" style="margin-top:10px;border-top:1px solid #2e2a73;padding-top:10px"></div></section>
     <section class="adm"><h2>Rechte</h2><div id="roles"></div>
       <div class="form"><input id="roleWho" placeholder="Heldenname oder cosmos1…"><select id="roleSel"><option value="gm">Gamemaster</option><option value="admin" class="own">Admin</option></select><button id="btnRole" class="gold">Recht vergeben</button></div>
       <p class="mini">Gamemaster: reisen, Spieler herholen, heilen, stummschalten, trennen, Ansagen. Admin: zusätzlich Gegenstände geben, Wallets sperren, Gamemaster ernennen. Admins ernennt nur der Besitzer; der Besitzer steht in den Server-Einstellungen (ADMINS).</p></section>
@@ -114,6 +118,32 @@ $('btnSay').onclick = () => { const t = $('say').value.trim(); if (t) { run('ans
 $('btnRole').onclick = () => { const w = $('roleWho').value.trim(); if (w) { run('rolle', w + ' ' + $('roleSel').value); $('roleWho').value = ''; } };
 $('btnBan').onclick = () => { const w = $('banWho').value.trim(); if (w && confirm('Wallet von »' + w + '« sperren?')) { run('sperren', (w + ' ' + $('banWhy').value.trim()).trim()); $('banWho').value = $('banWhy').value = ''; } };
 $('btnGive').onclick = () => { const w = $('giveWho').value.trim(); if (w) run('geben', w + ' ' + $('giveItem').value + ' ' + ($('giveN').value || 1)); };
+// ---- Tickets ----
+let tkF = 'open', tkSel = null;
+async function tk(m) { return api('tk', m); }
+const tkD = t => new Date(t).toLocaleString('de-CH', { dateStyle: 'short', timeStyle: 'short' });
+const tkCol = st => st === 'done' ? 'ok' : st === 'work' ? '' : 'err';
+async function tkLoad() {
+  try { const r = await tk({ a: 'all', f: tkF }); $('tkOpen').textContent = 'Offen (' + r.open + ')';
+    $('tkOpen').className = tkF === 'open' ? 'gold' : ''; $('tkAllB').className = tkF === 'all' ? 'gold' : '';
+    $('tklist').innerHTML = r.list.map(t => `<div class="row" style="cursor:pointer" data-tk="${t.id}"><span>#${t.id} <b>${esc(t.subj)}</b>${t.u ? ' <span class="err">● neu</span>' : ''}<br><span class="mini">${esc(t.hero)}${t.online ? ' (online)' : ''} · ${esc(t.cat)} · ${tkD(t.upd)}${t.by ? ' · ' + esc(t.by) : ''}</span></span><span class="${tkCol(t.st)}">${esc(t.stn)}</span></div>`).join('') || '<p class="mini">Keine Tickets.</p>';
+  } catch (e) { flash(e.message, false); }
+}
+function tkShow(t) {
+  tkSel = t.id; const v = $('tkview'); v.classList.remove('hidden');
+  v.innerHTML = `<div class="row"><span><b>#${t.id} ${esc(t.subj)}</b> <span class="${tkCol(t.st)}">${esc(t.stn)}</span><br><span class="mini">${esc(t.cat)} · ${esc(t.hero)}${t.online ? ' (online)' : ''}${t.where ? ' · ' + esc(t.where) : ''}${t.by ? ' · bearbeitet von ' + esc(t.by) : ''}</span><br><span class="addr">${esc(t.addr)}</span></span>
+    <span class="btns">${t.st !== 'work' ? `<button data-st="work">In Bearbeitung</button>` : ''}${t.st !== 'done' ? `<button data-st="done">Erledigt</button>` : `<button data-st="open">Wieder öffnen</button>`}<button data-take="1">Übernehmen</button></span></div>` +
+    t.msgs.map(m => `<div style="margin:8px 0;padding:8px 10px;border-radius:6px;background:${m.s ? '#3a3010' : '#22205a'};border-left:3px solid ${m.s ? '#e8c25a' : '#8a86d6'}"><div class="mini"><b>${esc(m.n)}</b> · ${tkD(m.at)}</div><div style="white-space:pre-wrap;word-break:break-word">${esc(m.t)}</div></div>`).join('') +
+    `<div class="form"><textarea id="tkRe" rows="3" maxlength="1000" placeholder="Antwort an ${esc(t.hero)}" style="flex:1 1 100%;background:#0f0d33;color:var(--txt);border:1px solid var(--line);border-radius:4px;padding:8px;font:inherit"></textarea><button id="tkSendB" class="gold">Antworten</button></div>`;
+  $('tkSendB').onclick = async () => { const text = $('tkRe').value.trim(); if (!text) return; const r = await tk({ a: 'reply', id: t.id, text }); if (!r.ok) return flash(r.text, false); tkShow(r.cur); tkLoad(); };
+  v.querySelectorAll('[data-st]').forEach(b => b.onclick = async () => { const r = await tk({ a: 'status', id: t.id, st: b.dataset.st }); flash(r.text, r.ok); if (r.cur) tkShow(r.cur); tkLoad(); });
+  v.querySelector('[data-take]').onclick = async () => { const r = await tk({ a: 'take', id: t.id }); flash(r.text, r.ok); if (r.cur) tkShow(r.cur); tkLoad(); };
+}
+$('tklist').addEventListener('click', async e => { const r0 = e.target.closest('[data-tk]'); if (!r0) return; const r = await tk({ a: 'get', id: +r0.dataset.tk }); if (r.cur) { tkShow(r.cur); tkLoad(); } });
+$('tkOpen').onclick = () => { tkF = 'open'; tkLoad(); }; $('tkAllB').onclick = () => { tkF = 'all'; tkLoad(); };
+const _render = render; render = function () { _render(); if (!tkLoaded) { tkLoaded = true; tkLoad(); } };
+let tkLoaded = false;
+setInterval(() => { if (token && st && !document.hidden && !($('tkRe') && $('tkRe').value)) tkLoad(); }, 20000);
 if (token) load(); else showLogin();
 setInterval(() => { if (token && st && !document.hidden) load(); }, 15000);
 </script>

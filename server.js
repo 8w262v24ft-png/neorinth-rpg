@@ -372,10 +372,85 @@ function gmExec(actor, cmd, args) {   // actor = Adresse; Ergebnis { ok, text }
   }
   return { ok: false, text: 'Unbekannter Befehl. /hilfe zeigt alle Befehle.' };
 }
+// ---------------- Tickets (Hilfe-Anfragen an Gamemaster/Admins) ----------------
+// db.tickets: [{ id, addr, hero, cat, subj, st: 'open'|'work'|'done', by, at, upd, where, msgs: [{ s: 0|1, n, t, at }], uP, uS }]
+// uP = ungelesen für den Spieler (Antwort vom Team), uS = ungelesen fürs Team. Erledigte werden nach 30 Tagen gelöscht.
+db.tickets = db.tickets || []; db.tkSeq = db.tkSeq || 0;
+const TK_CAT = { bug: 'Fehler im Spiel', pay: 'Wallet / Zahlung', player: 'Spieler melden', acct: 'Konto / Held', ask: 'Frage', other: 'Sonstiges' };
+const TK_ST = { open: 'offen', work: 'in Bearbeitung', done: 'erledigt' };
+const tkClean = (t, n) => String(t || '').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '').trim().slice(0, n);
+const tkLast = new Map();
+const heroOf = addr => { const w = db.wallets[addr], h = w && w.active && db.heroes[w.active]; return h ? h.name : (heroNames(addr)[0] || addr.slice(0, 12) + '…'); };
+function tkView(t, staff) {
+  const o = { id: t.id, cat: TK_CAT[t.cat] || t.cat, subj: t.subj, st: t.st, stn: TK_ST[t.st], at: t.at, upd: t.upd, u: staff ? t.uS : t.uP,
+    msgs: t.msgs.map(m => ({ s: m.s, n: staff || !m.s ? m.n : 'Team' + (m.r ? ' (' + m.r + ')' : ''), t: m.t, at: m.at })) };
+  if (staff) Object.assign(o, { hero: t.hero, addr: t.addr, where: t.where, by: t.by ? heroOf(t.by) : '', online: !!byId.get(t.addr) });
+  return o;
+}
+const tkHead = (t, staff) => { const v = tkView(t, staff); delete v.msgs; v.n = t.msgs.length; return v; };
+function tkStaffNotify(text, except) { for (const [addr, c] of byId) if (lvOf(addr) && addr !== except) { c.send({ t: 'toast', text }); c.send({ t: 'tkcount', open: tkOpenCount() }); } }
+const tkOpenCount = () => db.tickets.filter(t => t.st !== 'done').length;
+function tkPlayerPush(t) { const c = byId.get(t.addr); if (c) c.send({ t: 'tkmine', list: db.tickets.filter(x => x.addr === t.addr).map(x => tkHead(x, false)).reverse(), unread: tkUnread(t.addr) }); }
+const tkUnread = addr => db.tickets.filter(t => t.addr === addr && t.uP).length;
+function tkSweep() { const lim = Date.now() - 30 * 864e5, n = db.tickets.length; db.tickets = db.tickets.filter(t => t.st !== 'done' || t.upd > lim); if (db.tickets.length !== n) dirty = true; }
+setInterval(tkSweep, 3600e3);
+// Spieler (eigene Tickets) und Team (alle) – dieselbe Funktion für Spiel und Verwaltungsseite
+function tkDo(actor, m) {
+  const staff = lvOf(actor) > 0, now = Date.now(), find = id => db.tickets.find(t => t.id === +id);
+  const isGuest = !actor || actor.startsWith('g:');
+  switch (m.a) {
+    case 'mine': return { ok: true, list: db.tickets.filter(t => t.addr === actor).map(t => tkHead(t, false)).reverse() };
+    case 'new': {
+      if (isGuest) return { ok: false, text: 'Tickets gibt es nur mit verbundener Wallet.' };
+      const subj = tkClean(m.subj, 60), text = tkClean(m.text, 1000), cat = TK_CAT[m.cat] ? m.cat : 'other';
+      if (subj.length < 3 || text.length < 5) return { ok: false, text: 'Bitte Betreff und eine kurze Beschreibung angeben.' };
+      if (db.tickets.filter(t => t.addr === actor && t.st !== 'done').length >= 3) return { ok: false, text: 'Du hast schon 3 offene Tickets. Bitte warte auf eine Antwort.' };
+      if (now - (tkLast.get(actor) || 0) < 60e3) return { ok: false, text: 'Bitte warte eine Minute bis zum nächsten Ticket.' };
+      tkLast.set(actor, now);
+      const p = engine.P.get(actor), hero = heroOf(actor);
+      const t = { id: ++db.tkSeq, addr: actor, hero, cat, subj, st: 'open', by: null, at: now, upd: now, where: p ? S.mapName(p.map) + ' (' + p.x + ', ' + p.y + ')' : '', msgs: [{ s: 0, n: hero, t: text, at: now }], uP: 0, uS: 1 };
+      db.tickets.push(t); if (db.tickets.length > 1000) db.tickets.shift(); dirty = true; save();
+      tkStaffNotify('🎫 Neues Ticket #' + t.id + ' von ' + hero + ': ' + subj, actor);
+      return { ok: true, text: 'Ticket #' + t.id + ' wurde gesendet. Das Team meldet sich hier.', cur: tkView(t, false) };
+    }
+    case 'get': { const t = find(m.id); if (!t || (t.addr !== actor && !staff)) return { ok: false, text: 'Ticket nicht gefunden.' };
+      const asStaff = staff && (t.addr !== actor || m.staff);
+      if (asStaff) { if (t.uS) { t.uS = 0; dirty = true; } } else if (t.uP) { t.uP = 0; dirty = true; tkPlayerPush(t); }
+      return { ok: true, cur: tkView(t, asStaff) }; }
+    case 'reply': { const t = find(m.id); if (!t || (t.addr !== actor && !staff)) return { ok: false, text: 'Ticket nicht gefunden.' };
+      const text = tkClean(m.text, 1000); if (text.length < 1) return { ok: false, text: 'Bitte eine Nachricht eingeben.' };
+      if (t.msgs.length >= 100) return { ok: false, text: 'Dieses Ticket ist voll. Bitte ein neues eröffnen.' };
+      const asStaff = staff && (t.addr !== actor || m.staff);
+      if (asStaff) {
+        t.msgs.push({ s: 1, n: heroOf(actor), r: ROLE_NAME[roleOf(actor)], t: text, at: now }); t.uP = 1; t.uS = 0; if (t.st === 'open') t.st = 'work'; if (!t.by) t.by = actor;
+        const c = byId.get(t.addr); if (c) c.send({ t: 'toast', text: '🎫 Antwort vom Team zu deinem Ticket #' + t.id + '.' }); tkPlayerPush(t);
+      } else {
+        if (now - (tkLast.get(actor + ':r') || 0) < 5e3) return { ok: false, text: 'Bitte kurz warten.' }; tkLast.set(actor + ':r', now);
+        t.msgs.push({ s: 0, n: t.hero, t: text, at: now }); t.uS = 1; if (t.st === 'done') t.st = 'open';
+        tkStaffNotify('🎫 Neue Nachricht in Ticket #' + t.id + ' (' + t.hero + ')', actor);
+      }
+      t.upd = now; dirty = true; save(); return { ok: true, cur: tkView(t, asStaff) }; }
+    case 'close': { const t = find(m.id); if (!t || t.addr !== actor) return { ok: false, text: 'Ticket nicht gefunden.' };
+      t.st = 'done'; t.upd = now; t.uS = 0; dirty = true; tkStaffNotify('🎫 Ticket #' + t.id + ' wurde von ' + t.hero + ' geschlossen.', actor); return { ok: true, text: 'Ticket geschlossen.', cur: tkView(t, false) }; }
+    // nur Team
+    case 'all': if (!staff) break;
+      return { ok: true, list: db.tickets.filter(t => m.f === 'all' || t.st !== 'done').map(t => tkHead(t, true)).sort((a, b) => (b.u - a.u) || (a.st === 'done') - (b.st === 'done') || b.upd - a.upd), open: tkOpenCount() };
+    case 'status': { if (!staff) break; const t = find(m.id); if (!t || !TK_ST[m.st]) return { ok: false, text: 'Ticket nicht gefunden.' };
+      t.st = m.st; t.upd = now; if (m.st === 'work' && !t.by) t.by = actor; if (m.st === 'done') t.uS = 0; dirty = true;
+      audit(actor, 'ticket', '#' + t.id + ' ' + TK_ST[m.st], { ok: true });
+      const c = byId.get(t.addr); if (c && m.st === 'done') c.send({ t: 'toast', text: '🎫 Dein Ticket #' + t.id + ' wurde als erledigt markiert.' }); tkPlayerPush(t);
+      for (const [a2, c2] of byId) if (lvOf(a2)) c2.send({ t: 'tkcount', open: tkOpenCount() });
+      return { ok: true, text: 'Ticket #' + t.id + ': ' + TK_ST[m.st], cur: tkView(t, true) }; }
+    case 'take': { if (!staff) break; const t = find(m.id); if (!t) return { ok: false, text: 'Ticket nicht gefunden.' };
+      t.by = actor; if (t.st === 'open') t.st = 'work'; t.upd = now; dirty = true; return { ok: true, text: 'Du bearbeitest Ticket #' + t.id + '.', cur: tkView(t, true) }; }
+  }
+  return { ok: false, text: 'Keine Berechtigung.' };
+}
+
 function gmState(actor) {   // Daten für Verwaltung (im Spiel und Admin-Seite)
   const lv = lvOf(actor);
   const online = [...engine.P.values()].filter(q => q.in).map(q => ({ name: q.acc.name, lv: q.acc.lv, map: S.mapName(q.map), guest: !!q.acc.guest, role: roleOf(q.id), muted: q.acc.mute > Date.now() }));
-  const out = { me: { addr: actor, role: roleOf(actor), names: heroNames(actor) }, online };
+  const out = { me: { addr: actor, role: roleOf(actor), names: heroNames(actor) }, online, tkOpen: tkOpenCount() };
   if (lv >= 2) {
     out.roles = OWNERS.map(a => ({ addr: a, role: 'owner', names: heroNames(a) })).concat(Object.entries(db.roles).filter(([a]) => !OWNERS.includes(a)).map(([a, r]) => ({ addr: a, role: r, names: heroNames(a) })));
     out.bans = Object.entries(db.bans).map(([a, b]) => ({ addr: a, names: heroNames(a), at: b.at, why: b.why }));
@@ -427,6 +502,7 @@ const server = http.createServer(async (req, res) => {
       if (!ses || ses.exp < Date.now()) return json(res, 401, { error: 'Bitte mit Keplr anmelden.' });
       if (!lvOf(ses.addr)) return json(res, 403, { error: 'Diese Wallet hat keine Admin- oder Gamemaster-Rechte.' });
       if (url.pathname === '/api/admin/state') return json(res, 200, gmState(ses.addr));
+      if (url.pathname === '/api/admin/tk' && req.method === 'POST') { const m = await body(req); return json(res, 200, tkDo(ses.addr, { ...m, staff: true })); }
       if (url.pathname === '/api/admin/do' && req.method === 'POST') {
         const { cmd, args } = await body(req); const c = String(cmd || '');
         if (['hin', 'her', 'gehe'].includes(c)) return json(res, 400, { error: 'Diese Befehle gehen nur im Spiel.' });
@@ -513,6 +589,7 @@ class Conn {
     if (this.id && m.t === 'switch') return switchHero(this);
     if (this.id && m.t === 'gm') { const r = gmExec(this.id, String(m.cmd || ''), m.args); if (lvOf(this.id) && m.cmd !== 'hilfe' && m.cmd !== 'wer') audit(this.id, String(m.cmd || ''), m.args, r); return this.send({ t: 'gmres', ...r }); }
     if (this.id && m.t === 'gm_state') return lvOf(this.id) ? this.send({ t: 'gmstate', s: gmState(this.id) }) : null;
+    if (this.id && m.t === 'tk') { const r = tkDo(this.id, m); return this.send({ t: 'tkres', a: m.a, ...r }); }
     if (this.id) return engine.handle(this.id, m);
     hello(this, m);
   }
@@ -530,6 +607,8 @@ function enter(c, id, acc) {
   const p = engine.join(id, acc, m => c.send(m));
   if (p) p.staff = !!lvOf(id);
   sendRole(c);
+  if (!acc.guest) { const u = tkUnread(id); if (u) setTimeout(() => c.send({ t: 'toast', text: '🎫 Du hast ' + (u > 1 ? u + ' Antworten' : 'eine Antwort') + ' vom Team (Menü → Hilfe-Tickets).' }), 2500);
+    if (lvOf(id)) { c.send({ t: 'tkcount', open: tkOpenCount() }); const o = tkOpenCount(); if (o) setTimeout(() => c.send({ t: 'toast', text: '🎫 ' + o + ' offene Tickets.' }), 4000); } }
   if (!acc.guest) pushBal(id);
 }
 function heroList(addr) {

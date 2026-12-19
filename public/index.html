@@ -733,6 +733,9 @@ function handle(m) {
     case 'gmstate': gmS = m.s; openGm(); break;
     case 'gmres': gmInfo = m.text; if (panelKind === 'gm') send({ t: 'gm_state' }); else if (panelKind === 'chat') addChat({ id: '', name: '⚙', text: m.text, m: '' }); else toast(m.text); break;
     case 'announce': showAnnounce(m); break;
+    case 'tkres': onTk(m); break;
+    case 'tkmine': tkUnreadN = m.unread; if (panelKind === 'tk') openTkList(m.list); else if (panelKind === 'menu') openMenu(); else if (panelKind === 'tkview' && !tkStaff && tkCur && !($('tkRe') && $('tkRe').value.trim())) tkSend({ a: 'get', id: tkCur.id }); break;
+    case 'tkcount': tkOpenN = m.open; if (panelKind === 'menu') openMenu(); break;
     case 'shop': openShop(m); break;
     case 'post': postData = m; if (panelKind !== 'post') postView = 'box'; renderPost(); break;
     case 'post_sent': postDraft = null; postView = 'box'; break;
@@ -1188,6 +1191,17 @@ const ACTIONS = {
   use: v => send({ t: 'use', i: v }),
   myroom: () => send({ t: 'room_info' }),
   gm: () => send({ t: 'gm_state' }),
+  tickets: () => tkSend({ a: 'mine' }),
+  tknew: () => openTkNew(),
+  tkopen: v => tkSend({ a: 'get', id: +v }),
+  tksend: () => { const s2 = $('tkSubj').value, t = $('tkText').value, c = $('tkCat').value; tkSend({ a: 'new', cat: c, subj: s2, text: t }); },
+  tkreply: v => { const t = $('tkRe').value.trim(); if (t) tkSend({ a: 'reply', id: +v, text: t, staff: tkStaff ? 1 : 0 }); },
+  tkclose: v => showModal('Ticket schliessen? Du kannst später mit einer neuen Nachricht wieder öffnen.', [['Schliessen', () => { closeModal(); tkSend({ a: 'close', id: +v }); }], ['Abbrechen', closeModal]]),
+  tkall: v => { tkFilter = v || tkFilter; tkSend({ a: 'all', f: tkFilter }); },
+  tksopen: v => tkSend({ a: 'get', id: +v, staff: 1 }),
+  tkst: v => { const [id, st] = v.split('|'); tkSend({ a: 'status', id: +id, st }); },
+  tktake: v => tkSend({ a: 'take', id: +v }),
+  tkhin: v => gmSend('hin', v),
   gmdo: (v) => { const [cmd, ...a] = v.split('|'); gmSend(cmd, a.join(' ')); },
   gmrole: () => { const w = $('gmWho').value.trim(), r = $('gmRole').value; if (w) gmSend('rolle', w + ' ' + r); },
   gmsay: () => { const t = $('gmSay').value.trim(); if (t) gmSend('ansage', t); },
@@ -1210,8 +1224,8 @@ $('bMenu').onclick = () => openMenu();
 $('bChat').onclick = () => openChat();
 function openMenu() {
   if (mode !== 'world') return;
-  const items = [['status', 'Status'], ['items', 'Gegenstände'], ['worldmap', 'Weltkarte']].concat(me.inn ? [['myroom', 'Mein Zimmer']] : []).concat([['players', 'Spieler in der Nähe'], ['rank', 'Rangliste'], ['wallet', 'Wallet · ' + TOK()], ['help', 'Hilfe']]).concat(myRole ? [['gm', '⚙ ' + myRoleName]] : []).concat(walletMode() ? [['switch', 'Held wechseln']] : []);
-  const MI = { status: 'status', items: 'items', worldmap: 'karte', myroom: 'status', players: 'spieler', rank: 'rang', wallet: 'wallet', help: 'hilfe', gm: 'menu', switch: 'spieler' };
+  const items = [['status', 'Status'], ['items', 'Gegenstände'], ['worldmap', 'Weltkarte']].concat(me.inn ? [['myroom', 'Mein Zimmer']] : []).concat([['players', 'Spieler in der Nähe'], ['rank', 'Rangliste'], ['wallet', 'Wallet · ' + TOK()], ['help', 'Hilfe']]).concat(walletMode() ? [['tickets', 'Hilfe-Tickets' + (tkUnreadN ? ' (' + tkUnreadN + ' neu)' : '')]] : []).concat(myRole ? [['gm', '⚙ ' + myRoleName + (tkOpenN ? ' · 🎫 ' + tkOpenN : '')]] : []).concat(walletMode() ? [['switch', 'Held wechseln']] : []);
+  const MI = { status: 'status', items: 'items', worldmap: 'karte', myroom: 'status', players: 'spieler', rank: 'rang', wallet: 'wallet', help: 'hilfe', gm: 'menu', switch: 'spieler', tickets: 'chat' };
   panel('Menü', items.map(([a, l]) => `<button class="cur" data-a="${a}">${ICO(MI[a] || 'menu')}${l}</button>`).join(''), [['Schließen', closePanel]], 'menu');
 }
 function bar(v, m, c) { return `<span class="bar" style="width:100%"><i style="width:${Math.max(0, v / m * 100)}%;background:${c}"></i></span>`; }
@@ -1243,6 +1257,53 @@ function openItems() {
   }).join('') || '<p>Dein Beutel ist leer.</p>';
   panel('GEGENSTÄNDE', rows, [['Zurück', openMenu]], 'items');
 }
+// ---- Hilfe-Tickets: Spieler schreiben dem Team, Team antwortet (Server: tkDo) ----
+let tkUnreadN = 0, tkOpenN = 0, tkStaff = false, tkFilter = 'open', tkInfo = '', tkCur = null;
+const TKC = [['bug', 'Fehler im Spiel'], ['pay', 'Wallet / Zahlung'], ['player', 'Spieler melden'], ['acct', 'Konto / Held'], ['ask', 'Frage'], ['other', 'Sonstiges']];
+function tkSend(m) { send({ t: 'tk', ...m }); }
+const tkDate = t => new Date(t).toLocaleString('de-CH', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+const tkBadge = t => `<span class="mini" style="color:${t.st === 'done' ? '#9be59b' : t.st === 'work' ? '#e0bc70' : '#ff9a8a'}">${esc(t.stn)}</span>`;
+function onTk(m) {
+  if (m.text) tkInfo = m.text;
+  if (!m.ok && m.text && !m.cur && !m.list) { if (panelKind && panelKind.startsWith('tk')) { const i = $('tkInfo'); if (i) i.textContent = m.text; else toast(m.text); } else toast(m.text); return; }
+  if (m.a === 'mine') return openTkList(m.list);
+  if (m.a === 'all') { tkOpenN = m.open; return openTkAll(m.list); }
+  if (m.cur) return openTkView(m.cur);
+}
+function openTkList(list) {
+  tkStaff = false;
+  const rows = (list || []).map(t => `<button class="cur" data-a="tkopen" data-v="${t.id}"><span style="flex:1;min-width:0">#${t.id} ${esc(t.subj)}${t.u ? ' <b style="color:#ff9a8a">● neu</b>' : ''}<br>${tkBadge(t)} <span class="mini">· ${esc(t.cat)} · ${tkDate(t.upd)}</span></span></button>`).join('')
+    || '<p class="mini">Du hast noch keine Tickets. Wenn etwas nicht funktioniert, eine Zahlung fehlt oder dich jemand stört, schreib dem Team hier.</p>';
+  panel('Hilfe-Tickets', (tkInfo ? `<p class="mini" id="tkInfo" style="color:var(--gold)">${esc(tkInfo)}</p>` : '<p id="tkInfo" class="mini"></p>') + rows,
+    [['Neues Ticket', openTkNew], ['Zurück', openMenu]], 'tk'); tkInfo = '';
+}
+function openTkNew() {
+  panel('Neues Ticket', `<p class="mini">Gamemaster und Admins sehen dein Ticket sofort. Dein Held und dein Standort werden automatisch mitgeschickt.</p>
+    <p class="lbl">Thema</p><select id="tkCat">${TKC.map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}</select>
+    <p class="lbl">Betreff</p><input id="tkSubj" maxlength="60" placeholder="Kurz, worum es geht">
+    <p class="lbl">Beschreibung</p><textarea id="tkText" maxlength="1000" rows="6" placeholder="Was ist passiert? Wann? Bei Zahlungen bitte die Tx-Nummer angeben."></textarea>
+    <p id="tkInfo" class="mini" style="color:#ff9a8a"></p>`, [['Senden', ACTIONS.tksend], ['Zurück', () => tkSend({ a: 'mine' })]], 'tknew');
+}
+function openTkView(t) {
+  tkCur = t; const staff = tkStaff = !!t.addr;
+  const head = staff ? `<div class="mini">${esc(t.cat)} · <b style="color:var(--ink)">${esc(t.hero)}</b>${t.online ? ' (online)' : ''}${t.where ? ' · ' + esc(t.where) : ''}<br><span style="word-break:break-all">${esc(t.addr)}</span>${t.by ? '<br>Bearbeitet von ' + esc(t.by) : ''}</div>`
+    : `<div class="mini">${esc(t.cat)} · eröffnet ${tkDate(t.at)}</div>`;
+  const msgs = t.msgs.map(x => `<div style="margin:calc(var(--u)*1.5) 0;padding:calc(var(--u)*2) calc(var(--u)*3);border-radius:calc(var(--u)*2);background:${x.s ? '#e0bc7022' : '#ffffff10'};border-left:calc(var(--u)*.8) solid ${x.s ? '#e0bc70' : '#8aa0e0'}">
+    <div class="mini"><b style="color:${x.s ? 'var(--gold)' : 'var(--ink)'}">${esc(x.n)}</b> · ${tkDate(x.at)}</div><div style="white-space:pre-wrap;word-break:break-word;user-select:text;-webkit-user-select:text">${esc(x.t)}</div></div>`).join('');
+  const sb = staff ? `<div class="row gmb" style="justify-content:flex-start!important">${t.st !== 'work' ? `<button data-a="tkst" data-v="${t.id}|work">In Bearbeitung</button>` : ''}${t.st !== 'done' ? `<button data-a="tkst" data-v="${t.id}|done">Erledigt</button>` : `<button data-a="tkst" data-v="${t.id}|open">Wieder öffnen</button>`}<button data-a="tktake" data-v="${t.id}">Übernehmen</button>${t.online ? `<button data-a="tkhin" data-v="${esc(t.hero)}">Hin</button>` : ''}</div>` : '';
+  panel('Ticket #' + t.id + ' · ' + t.subj, `${head}<div>${tkBadge(t)}</div>${sb}${msgs}
+    <textarea id="tkRe" maxlength="1000" rows="3" placeholder="${staff ? 'Antwort an ' + esc(t.hero) : 'Nachricht an das Team'}"></textarea>
+    <p class="mini" id="tkInfo" style="color:var(--gold)">${esc(tkInfo)}</p>`,
+    [['Senden', () => ACTIONS.tkreply(t.id)]].concat(!staff && t.st !== 'done' ? [['Schliessen', () => ACTIONS.tkclose(t.id)]] : []).concat([['Zurück', () => staff ? tkSend({ a: 'all', f: tkFilter }) : tkSend({ a: 'mine' })]]), 'tkview');
+  tkInfo = ''; $('pbody').scrollTop = 1e6;
+}
+function openTkAll(list) {
+  tkStaff = true;
+  const rows = list.map(t => `<button class="cur" data-a="tksopen" data-v="${t.id}"><span style="flex:1;min-width:0">#${t.id} ${esc(t.subj)}${t.u ? ' <b style="color:#ff9a8a">● neu</b>' : ''}<br>${tkBadge(t)} <span class="mini">· ${esc(t.hero)}${t.online ? ' (online)' : ''} · ${esc(t.cat)} · ${tkDate(t.upd)}${t.by ? ' · ' + esc(t.by) : ''}</span></span></button>`).join('')
+    || '<p class="mini">Keine Tickets.</p>';
+  panel('Tickets', `<div class="row gmb" style="justify-content:flex-start!important"><button data-a="tkall" data-v="open" class="${tkFilter === 'open' ? 'sel' : ''}">Offen (${tkOpenN})</button><button data-a="tkall" data-v="all" class="${tkFilter === 'all' ? 'sel' : ''}">Alle</button></div>` + rows,
+    [['Aktualisieren', () => tkSend({ a: 'all', f: tkFilter })], ['Zurück', () => send({ t: 'gm_state' })]], 'tkall');
+}
 // ---- Admin / Gamemaster (Rechte an der Wallet, Server prüft jeden Befehl) ----
 let myRole = null, myRoleName = '', gmS = null, gmInfo = '';
 function gmSend(cmd, args) { send({ t: 'gm', cmd, args: args || '' }); }
@@ -1254,6 +1315,7 @@ function openGm() {
     return `<div class="row"><span>${n} <span class="mini">Lv${o.lv} · ${esc(o.map)}${o.role ? ' · ' + RN[o.role] : ''}${o.muted ? ' · stumm' : ''}</span></span></div>
     <div class="row gmb">${o.name === me.name ? `<button data-a="gmdo" data-v="heilen|${v}">Heilen</button>` : `<button data-a="gmdo" data-v="hin|${v}">Hin</button><button data-a="gmdo" data-v="her|${v}">Her</button><button data-a="gmdo" data-v="heilen|${v}">Heilen</button>${o.muted ? `<button data-a="gmdo" data-v="laut|${v}">Laut</button>` : `<button data-a="gmdo" data-v="stumm|${v} 10">Stumm</button>`}<button data-a="gmdo" data-v="kick|${v}">Kick</button>`}</div>`; }).join('');
   let h = (gmInfo ? `<p class="mini" style="color:var(--gold)">${esc(gmInfo)}</p>` : '') +
+    `<button class="cur" data-a="tkall">${ICO('chat')}Tickets${s.tkOpen ? ' · ' + s.tkOpen + ' offen' : ''}</button>` +
     `<p class="lbl">Online (${s.online.length})</p>` + pl +
     `<p class="lbl">Ansage an alle</p><input id="gmSay" maxlength="200" placeholder="Text"><button data-a="gmsay">Senden</button>` +
     `<p class="lbl">Befehl</p><input id="gmCmd" maxlength="160" placeholder="/hilfe"><button data-a="gmcmd">Ausführen</button>`;
