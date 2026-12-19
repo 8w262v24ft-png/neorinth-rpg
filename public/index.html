@@ -994,7 +994,8 @@ function drawMailbox(cx, by) {   // Briefkasten: Bild vom Besitzer (blaues Dach,
 }
 function drawNpcHd(ch, X, Y) {   // false = noch nicht geladen
   const n = NPCHD[ch], s = HD[n.k]; hdLoad(n.k); if (!s.ok) return false;
-  const now = performance.now(); let a = 'idle_d', i = Math.floor(now / 450);
+  const now = performance.now(); let h = 7; for (const c of ch) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  let a = 'idle_d', i = Math.floor((now + h % 9000) / (410 + h % 90));   // jede Figur mit eigenem Takt, damit nicht alle gleichzeitig blinzeln
   if (npcAct && npcAct.map === mapId && (!npcAct.who || npcAct.who === ch)) { const d = npcAct.k === 'talk' ? 380 : 170, l = s.m.a[npcAct.k], j = Math.floor((now - npcAct.t) / d); if (l && j < l.length) { a = npcAct.k; i = j; } else npcAct = null; }
   x.save();
   if (n.clip) { x.beginPath(); x.rect(X - 40, Y - 60, 96, 60 + TS + 3); x.clip(); }   // alte Kachel-Theke: Unterkörper verdeckt
