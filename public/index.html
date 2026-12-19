@@ -146,13 +146,14 @@ select{font:inherit;color:var(--ink);background:#0d1633;border:1px solid #e0bc70
 .bar i[style*="--mp"]::before{border-image-source:var(--ui-bar-mp)}
 /* HUD */
 #hud{border-width:0;border-image:var(--ui-hud) 0 58 0 104 fill / 0 calc(var(--u)*13) 0 calc(var(--u)*32) stretch;
- padding:calc(var(--u)*2) calc(var(--u)*8) calc(var(--u)*2) calc(var(--u)*27);gap:calc(var(--u)*3);height:calc(var(--u)*24);filter:drop-shadow(0 calc(var(--u)*1) calc(var(--u)*1.5) #0009)}
+ padding:calc(var(--u)*2) calc(var(--u)*7) calc(var(--u)*2) calc(var(--u)*26);gap:calc(var(--u)*2.2);height:calc(var(--u)*24);filter:drop-shadow(0 calc(var(--u)*1) calc(var(--u)*1.5) #0009)}
 #hud .nm{font-weight:700;font-size:1.05em;min-width:0!important}
 #hlv{flex:none;border:1px solid #e0bc70aa;border-radius:calc(var(--u)*1.5);padding:0 calc(var(--u)*2);font-size:.85em;line-height:1.5}
-#hud .bars{display:flex;flex-direction:column;gap:calc(var(--u)*1);flex:none}
+#hud .bars{display:flex;flex-direction:column;gap:calc(var(--u)*.8);flex:none}
 #hud .bars>span{display:flex;align-items:center;gap:calc(var(--u)*1.5)}
-#hud .lbl{color:var(--ink);font-weight:700;font-size:.75em;width:1.7em}
-#hud .bar{width:calc(var(--u)*30);height:calc(var(--u)*5)}
+#hud .lbl{color:var(--ink);font-weight:700;font-size:.72em;width:1.6em}
+#hud .bar{width:calc(var(--u)*31);height:calc(var(--u)*7.5)}
+.bar .bv{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:calc(var(--u)*5);line-height:1;color:#fff8e6;text-shadow:0 0 calc(var(--u)*.8) #000,0 1px 1px #000;white-space:nowrap;pointer-events:none}
 #gold{display:flex;align-items:center;gap:calc(var(--u)*1.5);color:var(--ink);font-weight:700}
 #gold img{width:calc(var(--u)*8);height:calc(var(--u)*8)}
 #acts button{display:flex;align-items:center;justify-content:center;gap:calc(var(--u)*2.5);min-width:calc(var(--u)*50);font-weight:700;border:0;border-image:var(--ui-btn) 26 fill / calc(var(--u)*5) stretch;padding:calc(var(--u)*3) calc(var(--u)*6)}
@@ -183,8 +184,8 @@ select{font:inherit;color:var(--ink);background:#0d1633;border:1px solid #e0bc70
   <canvas id="c" aria-label="Spielwelt"></canvas>
   <div id="hud" class="win hidden">
     <span class="nm" id="hname"></span><span id="hlv"></span>
-    <span class="bars"><span><span class="lbl">HP</span><span class="bar"><i id="hhp" style="background:var(--hp)"></i></span></span>
-    <span><span class="lbl">MP</span><span class="bar"><i id="hmp" style="background:var(--mp)"></i></span></span></span>
+    <span class="bars"><span><span class="lbl">HP</span><span class="bar"><i id="hhp" style="background:var(--hp)"></i><b class="bv" id="hhpv"></b></span></span>
+    <span><span class="lbl">MP</span><span class="bar"><i id="hmp" style="background:var(--mp)"></i><b class="bv" id="hmpv"></b></span></span></span>
     <span id="gold"></span>
     <div id="mailicon" class="hidden" title="Neue Post"><svg viewBox="0 0 24 17"><rect x="1" y="1" width="22" height="15" rx="2" fill="#f4ead2" stroke="#e8c15a" stroke-width="1.6"/><path d="M2 2.5 L12 10 L22 2.5" fill="none" stroke="#b8892e" stroke-width="1.6" stroke-linejoin="round"/><circle cx="20" cy="3.5" r="3" fill="#d23a32"/></svg></div>
   </div>
@@ -889,6 +890,7 @@ function hud() {
   $('hname').textContent = me.name; $('hlv').textContent = 'Lv ' + me.lv;
   $('hhp').style.width = Math.max(0, me.hp / me.mhp * 100) + '%';
   $('hmp').style.width = Math.max(0, me.mp / me.mmp * 100) + '%';
+  $('hhpv').textContent = Math.max(0, me.hp) + ' / ' + me.mhp; $('hmpv').textContent = Math.max(0, me.mp) + ' / ' + me.mmp;
   const g = $('gold');
   if (walletMode()) g.innerHTML = ICO('muenze') + (chainBal === null ? '…' : fmtB(chainBal, true)) + (me.gold > 0 ? ' <span style="color:#7dff9a">+' + fmtN(me.gold) + '</span>' : '');
   else g.innerHTML = ICO('muenze') + fmtN(me.gold);
