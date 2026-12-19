@@ -294,10 +294,10 @@ async function walletInfo(c) {
 }
 
 // ---------------- Admin / Gamemaster ----------------
-// Rechte hängen an der Keplr-Adresse. ADMINS (Umgebungsvariable, kommagetrennt) = Besitzer, im Spiel nicht änderbar.
+// Rechte hängen an der Keplr-Adresse. BESITZER (Umgebungsvariable, kommagetrennt; alter Name ADMINS gilt weiter) = Besitzer, im Spiel nicht änderbar.
 // db.roles: { adresse: 'admin' | 'gm' }, db.bans: { adresse: { by, at, why } }, db.audit: letzte 300 Aktionen.
 db.roles = db.roles || {}; db.bans = db.bans || {}; db.audit = db.audit || [];
-const OWNERS = (E.ADMINS || '').split(',').map(x => x.trim()).filter(Boolean);
+const OWNERS = [...new Set(((E.BESITZER || '') + ',' + (E.ADMINS || '')).split(',').map(x => x.trim()).filter(Boolean))];
 const LV = { owner: 3, admin: 2, gm: 1 };
 const roleOf = addr => !addr || addr.startsWith('g:') ? null : OWNERS.includes(addr) ? 'owner' : db.roles[addr] || null;
 const lvOf = addr => LV[roleOf(addr)] || 0;
