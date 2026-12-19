@@ -1062,7 +1062,7 @@ function drawWorld(t) {
   if (RO && RO.over && RO.over.ok) { const o = RO.over, sx = M.rows[0].length * TS / RO.w, sy = M.rows.length * TS / RO.h;
     ents.push({ y: o.row, f: () => { x.save(); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.drawImage(o.img, o.x * sx + ox, o.y * sy + oy, o.w * sx, o.h * sy); x.restore(); } }); }
   for (const p of dorfProps(mapId)) ents.push({ y: p.row, f: () => drawProp(p, ox, oy) });
-  for (const b of buildings(mapId)) ents.push({ y: b.row + 0.6, f: () => { const im = bldImg(b.img); if (im) { x.save(); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.drawImage(im, b.x + ox, b.y + oy, b.w, b.h); x.restore(); } } });
+  for (const b of buildings(mapId)) ents.push({ y: b.row + 0.6, f: () => { const im = bldImg(b.img); if (im) { x.save(); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; if (b.flip) { x.translate(b.x + ox + b.w, b.y + oy); x.scale(-1, 1); x.drawImage(im, 0, 0, b.w, b.h); } else x.drawImage(im, b.x + ox, b.y + oy, b.w, b.h); x.restore(); } } });
   if (mapId === 'dun' && blk) ents.push({ y: blk[1], f: () => { const bx = blk[0] * TS + ox, by = blk[1] * TS + oy; x.fillStyle = '#5a5468'; x.fillRect(bx + 1, by + 1, 14, 15); x.fillStyle = '#7a7488'; x.fillRect(bx + 1, by + 1, 14, 4); x.fillStyle = '#3a3448'; x.fillRect(bx + 1, by + 13, 14, 3); x.fillStyle = '#9a94a8'; x.fillRect(bx + 3, by + 7, 4, 2); } });
   if (mapId === 'dun' && !me.flags.boss) ents.push({ y: 2, f: () => drawMon(x, 'boss', 23 * TS + ox + 8, 2 * TS + oy + 4, t / 1000, 0.55) });
   for (const o of others.values()) {
@@ -1550,7 +1550,7 @@ function wmLocalCanvas(m) {   // Karte als Bild: Kacheln, im Dorf zus채tzlich B�
   const M = S.MAPS.town, k = 3, c = mk(M.rows[0].length * TS * k, M.rows.length * TS * k, q => {
     q.imageSmoothingEnabled = true; q.drawImage(base, 0, 0, M.rows[0].length * TS * k, M.rows.length * TS * k); q.scale(k, k);
     const L = dorfProps('town').map(p => ({ row: p.row, f: () => { const t = DORF.m[p.k]; q.save(); if (p.flip) { q.translate(p.x + p.w, 0); q.scale(-1, 1); q.drawImage(DORF.img, t[0], t[1], t[2], t[3], 0, p.y, p.w, p.h); } else q.drawImage(DORF.img, t[0], t[1], t[2], t[3], p.x, p.y, p.w, p.h); q.restore(); } }));
-    for (const b of buildings('town')) L.push({ row: b.row, f: () => { const im = bldImg(b.img); if (im) q.drawImage(im, b.x, b.y, b.w, b.h); } });
+    for (const b of buildings('town')) L.push({ row: b.row, f: () => { const im = bldImg(b.img); if (!im) return; if (b.flip) { q.save(); q.translate(b.x + b.w, b.y); q.scale(-1, 1); q.drawImage(im, 0, 0, b.w, b.h); q.restore(); } else q.drawImage(im, b.x, b.y, b.w, b.h); } });
     L.sort((a, b) => a.row - b.row).forEach(e => e.f());
   });
   if (buildings('town').every(b => bldImg(b.img))) wmTown = c;
@@ -1930,13 +1930,14 @@ function drawHero(now) {
 const BLD_IMG = { '2': ['gasthaus', 0.566], '3': ['haendler', 0.557], '4': ['schmiede', 0.527], '5': ['wohnhaus', 0.498], '': ['haeuschen', 0.5] };   // Bild, T체rmitte (Anteil der Breite)
 const BLD_SIZE = {"gasthaus": [560, 467], "schmiede": [560, 498], "haendler": [560, 496], "wohnhaus": [560, 510], "haeuschen": [560, 540]};
 // H채user der Stadt: Bild, Breite in Feldern, T체r (unterste Reihe). Die Sperrfelder (H) in TOWN folgen der Bildform.
-const BLD_TOWN = [['gasthaus', 8, 5, 7, '2'], ['haendler', 7, 14, 6, '3'], ['schmiede', 7, 25, 7, '4'], ['wohnhaus', 6, 3, 20, '5'], ['haeuschen', 5, 25, 20, '']];
+const BLD_TOWN = [['gasthaus', 8, 5, 7, '2'], ['haendler', 7, 14, 6, '3'], ['schmiede', 7, 25, 7, '4'], ['wohnhaus', 6, 3, 20, '5'], ['haeuschen', 5, 25, 20, ''],
+  ['haeuschen', 5, 11, 20, '', 1], ['wohnhaus', 5, 18, 20, '', 1]];   // zwei weitere Wohnh채user (gespiegelt, nicht begehbar), damit Elmsfeld zur Gebietskarte passt
 const bldCache = {};
 function buildings(m) {
   if (m !== 'town') return [];
-  return bldCache[m] || (bldCache[m] = BLD_TOWN.map(([img, wt, dx, dy, d]) => {
+  return bldCache[m] || (bldCache[m] = BLD_TOWN.map(([img, wt, dx, dy, d, flip]) => {
     const frac = (BLD_IMG[d] || BLD_IMG[''])[1], sz = BLD_SIZE[img], w = wt * TS, h = w * sz[1] / sz[0];
-    return { img, x: (dx + 0.5) * TS - frac * w, y: (dy + 1) * TS - h + 1, w, h, row: dy };
+    return { img, x: (dx + 0.5) * TS - frac * w, y: (dy + 1) * TS - h + 1, w, h, row: dy, flip: !!flip };
   }));
 }
 const BLDI = {};
