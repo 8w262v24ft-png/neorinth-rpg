@@ -386,7 +386,7 @@ function gmState(actor) {   // Daten für Verwaltung (im Spiel und Admin-Seite)
 }
 
 // ---------------- HTTP ----------------
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.css': 'text/css' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.woff': 'font/woff', '.txt': 'text/plain; charset=utf-8', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.css': 'text/css' };
 // Versions-Kennungen: Inhalt-Hash je Datei. Mit ?v=… darf der Browser die Datei ein Jahr behalten (immutable),
 // index.html bleibt no-cache und bekommt die aktuellen Kennungen eingesetzt. Text wird gzip-komprimiert.
 const hash8 = b => crypto.createHash('sha1').update(b).digest('hex').slice(0, 8);
