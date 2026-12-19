@@ -335,13 +335,13 @@ function paintTile(q, m, X, Y, f) {
     return woodTile(q, X, Y);
   }
   const walk = c => c !== undefined && !'T~^#RHF'.includes(c);
-  const isP = c => c === ',' || c === '1' || c === '=' || (m === 'over' && (c === 'Z'));
+  const isP = c => c === ',' || c === '1' || c === '=' || c === '<' || c === '>' || (m === 'over' && (c === 'Z'));
   const nb = { u: isP(S.tile(m, X, Y - 1)), d: isP(S.tile(m, X, Y + 1)), l: isP(S.tile(m, X - 1, Y)), r: isP(S.tile(m, X + 1, Y)) };
   const base = () => m === 'dun' ? floorTile(q, X, Y, m) : grassTile(q, X, Y, m);
   switch (ch) {
     case '.': return grassTile(q, X, Y, m);
     case 'f': grassTile(q, X, Y, m); for (let i = 0; i < 3; i++) { const a = 2 + hash(X, Y, i + 60) * 11 | 0, b = 2 + hash(X, Y, i + 70) * 11 | 0; R(q, a, b, 2, 2, ['#ffe066', '#ff8fb0', '#ffffff'][i]); R(q, a, b + 2, 1, 2, PAL.grassD); } return;
-    case ',': return pathTile(q, X, Y, m, nb);
+    case ',': case '<': case '>': return pathTile(q, X, Y, m, nb);
     case 'T': return treeTile(q, X, Y, m, { u: S.tile(m, X, Y - 1) === 'T' });
     case '~': return m === 'town' ? fountainTile(q, X, Y, m) : waterTile(q, X, Y, m, { u: S.tile(m, X, Y - 1) === '~' || S.tile(m, X, Y - 1) === '=', l: S.tile(m, X - 1, Y) === '~', r: S.tile(m, X + 1, Y) === '~' });
     case '=': return bridgeTile(q, X, Y, m);
@@ -592,6 +592,9 @@ function drawMon(q, k, cx, cy, t, s, col) {
   else if (k === 'bat') { const w = Math.sin(t * 12) * 5; q.fillStyle = '#4a2a6a'; q.beginPath(); q.moveTo(0, 0); q.lineTo(-18, -6 + w); q.lineTo(-14, 2); q.lineTo(-10, -1); q.lineTo(-6, 5); q.fill(); q.beginPath(); q.moveTo(0, 0); q.lineTo(18, -6 + w); q.lineTo(14, 2); q.lineTo(10, -1); q.lineTo(6, 5); q.fill(); E(0, 2, 6, 7, '#6a3a8a'); q.beginPath(); q.moveTo(-4, -4); q.lineTo(-3, -9); q.lineTo(-1, -4); q.fill(); q.beginPath(); q.moveTo(4, -4); q.lineTo(3, -9); q.lineTo(1, -4); q.fill(); C(-2, 0, 1.2, '#ffd86b'); C(2, 0, 1.2, '#ffd86b'); }
   else if (k === 'skel') { R(q, -1, -2, 2, 14, '#e8e4d8'); for (let i = 0; i < 4; i++) R(q, -6, i * 3, 12, 1, '#e8e4d8'); R(q, -9, 0, 2, 10, '#e8e4d8'); R(q, 7, 0, 2, 10, '#e8e4d8'); R(q, -5, 12, 2, 7, '#e8e4d8'); R(q, 3, 12, 2, 7, '#e8e4d8'); C(0, -9, 7, '#f4f0e4'); C(-3, -9, 2, '#1a1228'); C(3, -9, 2, '#1a1228'); R(q, -3, -4, 6, 2, '#1a1228'); R(q, 9, -8, 1.5, 16, '#a8a8b8'); R(q, 7, 2, 6, 1.5, '#8a5e36'); }
   else if (k === 'golem') { E(0, 2, 14, 13, '#6a6458'); E(-2, 0, 12, 11, '#8a8272'); E(-5, -8, 7, 4, '#5fa04a'); E(6, -6, 4, 3, '#5fa04a'); R(q, -18, -2, 6, 12, '#7a7262'); R(q, 12, -2, 6, 12, '#7a7262'); C(-4, -1, 2, '#6bff8a'); C(4, -1, 2, '#6bff8a'); }
+  else if (k === 'pilz') { const b = Math.sin(t * 4) * 1; R(q, -4, 2, 8, 12, '#e8dcc0'); R(q, -4, 2, 2, 12, '#c8b898'); E(0, -2 + b, 15, 9, '#b8322a'); E(0, -4 + b, 13, 6, '#e0483a'); for (const [a, c, r] of [[-7, -5, 2.2], [2, -8, 1.8], [7, -3, 2], [-1, -2, 1.5]]) C(a, c + b, r, '#fff4e0'); C(-2, 7, 1.3, '#1a1228'); C(2, 7, 1.3, '#1a1228'); R(q, -5, 14, 3, 2, '#8a5e36'); R(q, 2, 14, 3, 2, '#8a5e36'); }
+  else if (k === 'spinne') { const w = Math.sin(t * 9) * 1.5; q.strokeStyle = '#2e4a24'; q.lineWidth = 1.6; for (const sx of [-1, 1]) for (let i = 0; i < 4; i++) { const a = -6 + i * 4; q.beginPath(); q.moveTo(sx * 5, a * 0.5 + 4); q.lineTo(sx * (13 + i), a - 2 + (i % 2 ? w : -w)); q.lineTo(sx * (17 + i), a + 10); q.stroke(); } E(0, 6, 10, 8, '#3a5a2a'); E(0, 5, 9, 7, '#5a8a3a'); E(-3, 2, 4, 3, '#8fc060'); E(0, -3, 6, 5, '#2e4a24'); C(-2, -4, 1.3, '#ff5050'); C(2, -4, 1.3, '#ff5050'); C(0, -2, 1, '#ff5050'); }
+  else if (k === 'ranke') { const sw = Math.sin(t * 2.5) * 3; E(0, 12, 12, 4, '#3a2a18'); q.strokeStyle = '#3f7a2a'; q.lineWidth = 5; q.lineCap = 'round'; q.beginPath(); q.moveTo(0, 12); q.quadraticCurveTo(-8 + sw, 0, 0, -10); q.stroke(); q.lineWidth = 3; for (const sx of [-1, 1]) { q.beginPath(); q.moveTo(0, 4); q.quadraticCurveTo(sx * 12, -2 + sw * sx, sx * 16, 6); q.stroke(); } E(0, -12, 7, 6, '#5fa04a'); E(0, -12, 5, 4, '#c4503c'); for (let i = 0; i < 5; i++) { const a = i / 5 * 6.28 + t; C(Math.cos(a) * 6, -12 + Math.sin(a) * 5, 1.4, '#ffd86b'); } C(-5, 2, 2, '#8fd06a'); C(5, -1, 2, '#8fd06a'); }
   else if (k === 'boss') { E(0, 4, 24, 20, '#4a4458'); E(-2, 1, 22, 18, '#6a6278'); for (const [a, b, r] of [[-12, -12, 7], [8, -14, 6], [16, -4, 5], [-18, 0, 4]]) E(a, b, r, r * .6, '#4f9a3f'); R(q, -30, -4, 9, 20, '#5a5468'); R(q, 21, -4, 9, 20, '#5a5468'); R(q, -32, 14, 12, 4, '#4a4458'); R(q, 20, 14, 12, 4, '#4a4458'); const g = .6 + Math.sin(t * 4) * .4; C(0, 6, 5, `rgba(255,90,60,${g})`); C(0, 6, 2.5, '#ffd86b'); C(-7, -4, 2.5, '#ff4a3a'); C(7, -4, 2.5, '#ff4a3a'); }
   else if (k === 'hero') { q.scale(1 / s * 3, 1 / s * 3); const hp = palFor(col || 200), hs = hdFor(hp); if (hs) hdDraw(q, hs, 'idle_d', Math.floor(t * 1000 / 450), 0, 7, 1); else if (!hp.hd) q.drawImage(charSprite(hp, 'd', 0), -6, -10); }
   q.restore();
@@ -796,7 +799,7 @@ function hud() {
   $('mailicon').classList.toggle('hidden', !(me.mail > 0));   // blinkender Brief bei ungelesener Post
 }
 $('mailicon').onclick = () => toast(me && me.mail > 1 ? me.mail + ' ungelesene Briefe im Briefkasten vor dem Gasthaus.' : 'Ein ungelesener Brief im Briefkasten vor dem Gasthaus.');
-const uiOpen = () => !$('dlg').classList.contains('hidden') || !$('panel').classList.contains('hidden') || !$('modal').classList.contains('hidden');
+const uiOpen = () => WM.open || !$('dlg').classList.contains('hidden') || !$('panel').classList.contains('hidden') || !$('modal').classList.contains('hidden');
 function tryStep(d) {
   if (mode !== 'world' || uiOpen() || waitMap || !me) return 'no';
   const now = performance.now(); if (tw || now - lastStep < 150) return 'wait';
@@ -916,6 +919,8 @@ addEventListener('keydown', e => {
   if (mode === 'title') { keyNav(e, $('tbtns')); return; }
   if (KEYS[e.key]) { e.preventDefault(); route = []; held = KEYS[e.key]; tryStep(held); return; }
   if (mode === 'world' && (e.key === 'm' || e.key === 'M')) { e.preventDefault(); openMenu(); }
+  if (mode === 'world' && (e.key === 'k' || e.key === 'K') && !uiOpen()) { e.preventDefault(); openWorldMap(); }
+  if (WM.open && e.key === 'Escape') WM.el.click();
   if (mode === 'world' && (e.key === 'c' || e.key === 'C')) { e.preventDefault(); openChat(); }
 });
 addEventListener('keyup', e => { if (KEYS[e.key] === held) held = null; });
@@ -1084,6 +1089,7 @@ const ACTIONS = {
   status: () => openStatus(), items: () => openItems(), players: () => openPlayers(), rank: () => send({ t: 'rank' }), wallet: () => online ? send({ t: 'wallet' }) : openWallet(null), help: () => openHelp(),
   use: v => send({ t: 'use', i: v }),
   myroom: () => send({ t: 'room_info' }),
+  worldmap: () => { closePanel(); openWorldMap(); },
   knock: v => { gbInfo = ''; send({ t: 'knock', to: v }); },
   kick: v => send({ t: 'room_kick', id: v }),
   invite: v => send({ t: 'room_invite', id: v }),
@@ -1101,7 +1107,7 @@ $('bMenu').onclick = () => openMenu();
 $('bChat').onclick = () => openChat();
 function openMenu() {
   if (mode !== 'world') return;
-  const items = [['status', 'Status'], ['items', 'Gegenstände']].concat(me.inn ? [['myroom', 'Mein Zimmer']] : []).concat([['players', 'Spieler in der Nähe'], ['rank', 'Rangliste'], ['wallet', 'Wallet · ' + TOK()], ['help', 'Hilfe']]).concat(walletMode() ? [['switch', 'Held wechseln']] : []);
+  const items = [['status', 'Status'], ['items', 'Gegenstände'], ['worldmap', 'Weltkarte']].concat(me.inn ? [['myroom', 'Mein Zimmer']] : []).concat([['players', 'Spieler in der Nähe'], ['rank', 'Rangliste'], ['wallet', 'Wallet · ' + TOK()], ['help', 'Hilfe']]).concat(walletMode() ? [['switch', 'Held wechseln']] : []);
   panel('MENÜ', items.map(([a, l]) => `<button class="cur" data-a="${a}">${l}</button>`).join(''), [['Schließen', closePanel]], 'menu');
 }
 function bar(v, m, c) { return `<span class="bar" style="width:100%"><i style="width:${Math.max(0, v / m * 100)}%;background:${c}"></i></span>`; }
@@ -1252,6 +1258,49 @@ function openInn(m) {
 function askCheckout(inn) {   // vor dem Schlafen nachfragen: die bezahlte Nacht verfällt
   if (inn !== 1) return send({ t: 'checkout' });
   showModal('Du hast noch nicht geschlafen. Die bezahlte Nacht verfällt beim Auschecken.', [['Auschecken', () => { closeModal(); send({ t: 'checkout' }); }], ['Abbrechen', closeModal]]);
+}
+// ---- Weltkarte (Kontinent Aurevar): eigener Standort blinkt, unbesuchte Gebiete liegen im Nebel ----
+const WM = { img: null, open: false, el: null };
+const WREG = {   // Gebiete auf dem Kartenbild (1024x1536): Mitte und Ausdehnung für den Nebel
+  hirschental: { x: 395, y: 690, rx: 175, ry: 125 }, smaragdhain: { x: 175, y: 560, rx: 150, ry: 150 },
+};
+function wmPos() {   // Standort auf dem Kartenbild
+  if (mapId === 'over') return { x: 365 + (px - 5.5) * 5.64, y: 712 + (py - 21.5) * 5.83 };
+  if (mapId === 'hain') return { x: 92 + px * 5.9, y: 480 + py * 5.9 };
+  if (mapId === 'dun') return { x: 525, y: 600 };
+  return { x: 375, y: 705 };   // Elmsfeld mit Gasthaus, Laden, Schmiede
+}
+function openWorldMap() {
+  if (WM.open) return; WM.open = true;
+  if (!WM.img) { WM.img = new Image(); WM.img.src = SP('weltkarte'); }
+  const el = WM.el = document.createElement('div');
+  el.style.cssText = 'position:fixed;inset:0;z-index:40;background:#05070ee8;display:flex;flex-direction:column;align-items:center;justify-content:center;touch-action:none';
+  el.innerHTML = '<canvas id="wmCv" style="position:static;display:block;border-radius:calc(var(--u)*2);box-shadow:0 0 0 calc(var(--u)*.6) #e8c15a80"></canvas><div class="win" style="position:static;margin-top:calc(var(--u)*3);padding:calc(var(--u)*2) calc(var(--u)*4);text-align:center"><span id="wmTxt"></span><br><span class="mini">Antippen zum Schliessen</span></div>';
+  document.body.appendChild(el);
+  const close = () => { WM.open = false; el.remove(); }; el.addEventListener('click', close);
+  const c = el.querySelector('#wmCv'), q = c.getContext('2d');
+  const reg = S.REGION(mapId), seen = (me && me.seen) || ['hirschental'];
+  el.querySelector('#wmTxt').textContent = 'Du bist hier: ' + S.mapName(mapId) + (S.mapName(mapId) !== S.REGION_NAME[reg] ? ' · ' + S.REGION_NAME[reg] : '');
+  const fog = document.createElement('canvas'); fog.width = 512; fog.height = 768;
+  { const f = fog.getContext('2d'); f.fillStyle = 'rgba(8,12,26,0.78)'; f.fillRect(0, 0, 512, 768); f.globalCompositeOperation = 'destination-out';
+    for (const k of seen) { const r = WREG[k]; if (!r) continue; f.save(); f.translate(r.x / 2, r.y / 2); f.scale(r.rx / r.ry, 1);
+      const g = f.createRadialGradient(0, 0, r.ry * 0.3, 0, 0, r.ry / 2 * 1.15); g.addColorStop(0, '#000'); g.addColorStop(0.75, '#000'); g.addColorStop(1, '#0000');
+      f.fillStyle = g; f.beginPath(); f.arc(0, 0, r.ry / 2 * 1.15, 0, 7); f.fill(); f.restore(); } }
+  const draw = () => {
+    if (!WM.open) return;
+    const vw = innerWidth * 0.94, vh = innerHeight * 0.8, k = Math.min(vw / 1024, vh / 1536), w = Math.round(1024 * k), h = Math.round(1536 * k), dpr = Math.min(2, devicePixelRatio || 1);
+    if (c.width !== Math.round(w * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); c.style.width = w + 'px'; c.style.height = h + 'px'; }
+    q.setTransform(c.width / 1024, 0, 0, c.height / 1536, 0, 0); q.clearRect(0, 0, 1024, 1536);
+    if (WM.img.complete && WM.img.naturalWidth) q.drawImage(WM.img, 0, 0, 1024, 1536); else { q.fillStyle = '#123'; q.fillRect(0, 0, 1024, 1536); }
+    q.drawImage(fog, 0, 0, 1024, 1536);
+    const p = wmPos(), t = performance.now() / 1000, pu = (t % 1.4) / 1.4;
+    q.strokeStyle = `rgba(255,216,107,${1 - pu})`; q.lineWidth = 8; q.beginPath(); q.arc(p.x, p.y, 16 + pu * 52, 0, 7); q.stroke();
+    q.fillStyle = '#1a1228'; q.beginPath(); q.arc(p.x, p.y, 18, 0, 7); q.fill();
+    q.fillStyle = '#ffd86b'; q.beginPath(); q.arc(p.x, p.y, 14, 0, 7); q.fill();
+    q.fillStyle = '#c4503c'; q.beginPath(); q.arc(p.x, p.y, 7, 0, 7); q.fill();
+    requestAnimationFrame(draw);
+  };
+  draw();
 }
 // Gästebuch im Obergeschoss: wer wohnt hier, wer ist im Zimmer (Licht), anklopfen
 let gbData = null, gbQ = '', gbInfo = '';

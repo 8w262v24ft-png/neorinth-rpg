@@ -28,6 +28,9 @@ S.MON = {
   bat:    { n: 'Fledermaus',     hp: 26,  atk: 12, def: 3,  agi: 14, xp: 14,  gold: 8 },
   skel:   { n: 'Skelett',        hp: 40,  atk: 16, def: 6,  agi: 7,  xp: 22,  gold: 14 },
   golem:  { n: 'Moosgolem',      hp: 70,  atk: 20, def: 12, agi: 3,  xp: 35,  gold: 20 },
+  pilz:   { n: 'Pilzling',       hp: 34,  atk: 14, def: 5,  agi: 6,  xp: 18,  gold: 11 },
+  spinne: { n: 'Moosspinne',     hp: 30,  atk: 16, def: 4,  agi: 15, xp: 20,  gold: 12 },
+  ranke:  { n: 'Würgeranke',     hp: 52,  atk: 18, def: 8,  agi: 4,  xp: 28,  gold: 16 },
   boss:   { n: 'Grottenwächter', hp: 300, atk: 24, def: 10, agi: 8,  xp: 200, gold: 150 },
 };
 S.xpNeed = lv => Math.floor(14 * Math.pow(lv, 1.6));
@@ -220,7 +223,33 @@ function genOver() {
   carve([[6, 23], [6, 25], [14, 25], [14, 16], [27, 16], [27, 9], [33, 9], [33, 5]], ',');
   carve([[14, 16], [11, 16], [11, 9]], '.');
   carve([[27, 16], [27, 24], [29, 24]], '.');
+  carve([[11, 16], [1, 16]], ','); g[16][0] = '<';   // Weg nach Westen in den Smaragdhain
   g[8][11] = 'C'; g[24][30] = 'C';
+  return g.map(row => row.join(''));
+}
+function genHain() {   // Smaragdhain: dichter Wald westlich des Hirschentals, Bach mit Brücken, Lichtungen mit Truhen
+  const w = 40, h = 30, g = [];
+  let s = 7654321;
+  const r = () => { s = (s * 1103515245 + 12345) & 0x7fffffff; return s / 0x7fffffff; };
+  for (let y = 0; y < h; y++) g.push(new Array(w).fill('.'));
+  const L = []; for (let i = 0; i < 144; i++) L.push(r());
+  const nz = (x, y) => {
+    const u = x / 3.2, v = y / 3.2, i = u | 0, j = v | 0, fu = u - i, fv = v - j;
+    const q = (a, b) => L[(b % 12) * 12 + (a % 12)];
+    return (q(i, j) * (1 - fu) + q(i + 1, j) * fu) * (1 - fv) + (q(i, j + 1) * (1 - fu) + q(i + 1, j + 1) * fu) * fv;
+  };
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { if (nz(x, y) > 0.48) g[y][x] = 'T'; else if (r() < 0.12) g[y][x] = 'f'; }
+  for (let y = 0; y < 9; y++) for (let x = 0; x < 13; x++) if (Math.hypot(x - 4, (y - 3) * 1.2) < 6 && r() < 0.8) g[y][x] = '^';   // Felsen im Nordwesten
+  for (let y = 0; y < h; y++) { const cx = Math.round(24 + Math.sin(y * 0.4) * 2); g[y][cx] = '~'; g[y][cx + 1] = '~'; }   // Bach
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (x < 1 || y < 1 || x > w - 2 || y > h - 2) g[y][x] = 'T';
+  const set = (x, y, ch) => { const c = g[y][x]; if (c === 'C') return; g[y][x] = c === '~' || c === '=' ? '=' : ch; };
+  const carve = pts => { for (let i = 1; i < pts.length; i++) { let [x, y] = pts[i - 1]; const [x2, y2] = pts[i]; set(x, y, ','); while (x !== x2) { x += Math.sign(x2 - x); set(x, y, ','); } while (y !== y2) { y += Math.sign(y2 - y); set(x, y, ','); } } };
+  const clear = (cx, cy, rad) => { for (let y = cy - rad; y <= cy + rad; y++) for (let x = cx - rad; x <= cx + rad; x++) if (x > 0 && y > 0 && x < w - 1 && y < h - 1 && Math.hypot(x - cx, y - cy) <= rad + 0.3 && g[y][x] !== '~' && g[y][x] !== ',' && g[y][x] !== '=') g[y][x] = r() < 0.25 ? 'f' : '.'; };
+  carve([[38, 15], [30, 15], [30, 8], [17, 8], [17, 20], [9, 20], [9, 12]]);
+  carve([[17, 20], [17, 24], [32, 24]]);
+  carve([[30, 15], [34, 15], [34, 4]]);
+  clear(9, 11, 2); clear(32, 24, 2); clear(34, 4, 2); clear(17, 14, 2);
+  g[15][39] = '>'; g[10][9] = 'C'; g[24][33] = 'C'; g[3][34] = 'C';
   return g.map(row => row.join(''));
 }
 const MAPS_ = {
@@ -235,8 +264,8 @@ const MAPS_ = {
     },
   },
   over: {
-    name: 'Neorinth-Ebene', rows: genOver(), enc: 'over',
-    exits: { 'Z': { m: 'town', x: 14, y: 24, d: 'u' }, 'Y': { m: 'dun', x: 4, y: 18, d: 'u' } },
+    name: 'Hirschental', rows: genOver(), enc: 'over',
+    exits: { 'Z': { m: 'town', x: 14, y: 24, d: 'u' }, 'Y': { m: 'dun', x: 4, y: 18, d: 'u' }, '<': { m: 'hain', x: 38, y: 15, d: 'l' } },
     talk: {},
   },
   inn: { name: 'Gasthaus »Zum Hirschen«', rows: INN, enc: null, exits: { '1': { m: 'town', x: 5, y: 8, d: 'd' }, '2': { m: 'inn2', x: 5, y: 3, d: 'u' } }, talk: {} },
@@ -246,6 +275,11 @@ const MAPS_ = {
   smith: { name: 'Schmiede', rows: SMITH, enc: null, exits: { '1': { m: 'town', x: 25, y: 8, d: 'd' } }, talk: {} },
   house: { name: 'Wohnhaus', rows: HOUSE, enc: null, exits: { '1': { m: 'town', x: 3, y: 21, d: 'd' } },
     talk: { '6,5': 'Mein Mann ist mit der Karawane unterwegs. Nimm dir ruhig etwas aus der Truhe, du hast es nötiger.' } },
+  hain: {
+    name: 'Smaragdhain', rows: genHain(), enc: 'hain',
+    exits: { '>': { m: 'over', x: 1, y: 16, d: 'r' } },
+    talk: {},
+  },
   dun: {
     name: 'Moosgrotte', rows: DUN, enc: 'dun',
     exits: { '1': { m: 'over', x: 33, y: 5, d: 'd' } },
@@ -267,6 +301,9 @@ S.MAPS = new Proxy(MAPS_, {
   get: (t, k) => Object.prototype.hasOwnProperty.call(t, k) ? t[k] : (S.isHome(k) ? t.room : undefined),
   has: (t, k) => k in t || S.isHome(k),
 });
+// Weltkarte (Kontinent Aurevar): Region je Karte; besuchte Regionen merkt sich der Held (acc.seen)
+S.REGION = m => m === 'hain' ? 'smaragdhain' : 'hirschental';
+S.REGION_NAME = { hirschental: 'Hirschental', smaragdhain: 'Smaragdhain' };
 S.mapName = m => S.isHome(m) ? 'Zimmer von ' + S.homeOwner(m) : (S.MAPS[m] ? S.MAPS[m].name : '');
 S.CHESTS = {
   'over:11,8': { gold: 60 },
@@ -275,6 +312,9 @@ S.CHESTS = {
   'dun:24,16': { items: { key: 1 } },
   'dun:7,4': { items: { ether: 2 } },
   'house:9,1': { items: { potion: 2 } },
+  'hain:9,10': { gold: 120 },
+  'hain:33,24': { items: { potion: 3, ether: 1 } },
+  'hain:34,3': { items: { ether: 2 } },
 };
 S.SHOPS = { S: { name: 'Händler', items: ['potion', 'ether'] }, W: { name: 'Schmied', items: ['bsword', 'ssword', 'leather', 'chain'] } };
 S.BLOCK_START = [10, 11];
@@ -282,6 +322,7 @@ S.ENC = {
   overEasy: [['slime'], ['slime', 'slime'], ['wolf'], ['slime', 'wolf']],
   overHard: [['wolf', 'wolf'], ['hornet'], ['hornet', 'slime'], ['wolf', 'hornet'], ['hornet', 'hornet']],
   dun: [['bat'], ['bat', 'bat'], ['skel'], ['skel', 'bat'], ['golem'], ['skel', 'skel']],
+  hain: [['pilz'], ['pilz', 'pilz'], ['spinne'], ['spinne', 'pilz'], ['ranke'], ['spinne', 'spinne'], ['ranke', 'pilz']],
 };
 
 S.tile = (m, x, y) => { const r = S.MAPS[m] && S.MAPS[m].rows[y]; return r ? r[x] : undefined; };
@@ -336,7 +377,7 @@ class Engine {
   me(p) {
     const a = p.acc, s = S.stats(a);
     return { name: a.name, cls: a.cls, sex: a.sex, hair: a.hair, spells: Object.keys(S.SPELLS).filter(k => S.knows(a, k)), lv: a.lv, xp: a.xp, need: S.xpNeed(a.lv), hp: a.hp, mp: a.mp, ip: a.ip || 0, ...s,
-      gold: a.gold, inv: a.inv, wpn: a.wpn, arm: a.arm, flags: a.flags, pvp: a.pvp, guest: !!a.guest, mail: (a.mail || []).filter(l => !l.read).length, inn: a.inn ? (a.inn.slept ? 2 : 1) : 0 };
+      gold: a.gold, inv: a.inv, wpn: a.wpn, arm: a.arm, flags: a.flags, pvp: a.pvp, guest: !!a.guest, seen: a.seen || [], mail: (a.mail || []).filter(l => !l.read).length, inn: a.inn ? (a.inn.slept ? 2 : 1) : 0 };
   }
   others(p) { const r = []; for (const q of this.P.values()) if (q.in && q.map === p.map && q.id !== p.id) r.push(this.pub(q)); return r; }
   pbusy(p) { this.bmap(p.map, { t: 'pb', id: p.id, busy: this.busy(p) }, p.id); }
@@ -346,6 +387,8 @@ class Engine {
     if (this.P.has(id)) this.leave(id);
     const def = S.newAcc(acc.name, acc.guest, acc.cls, acc.sex);
     for (const k in def) if (acc[k] === undefined) acc[k] = def[k];
+    if (!Array.isArray(acc.seen)) acc.seen = [];
+    if (!acc.seen.includes('hirschental')) acc.seen.push('hirschental');
     if (acc.inn && !S.INNS[acc.inn.at]) acc.inn.at = 'hirsch';   // ältere Buchungen gehören zum Hirschen
     if (/^room\d?$/.test(acc.pos.m)) acc.pos = { m: 'inn2', x: 4, y: 2, d: 'd' };
     if (S.isHome(acc.pos.m) && acc.pos.m !== S.myHome(acc)) acc.pos = { m: S.INNS[S.homeInn(acc.pos.m)].up, x: 4, y: 2, d: 'd' };   // fremdes oder abgelaufenes Zimmer: in den Flur
@@ -424,10 +467,10 @@ class Engine {
     if (p.safe > 0) { p.safe--; return; }
     const ch = S.tile(p.map, p.x, p.y);
     let rate = 0;
-    if (M.enc === 'over') rate = ch === ',' ? 0.035 : (ch === '.' || ch === 'f') ? 0.07 : 0;
+    if (M.enc === 'over' || M.enc === 'hain') rate = ch === ',' ? 0.035 : (ch === '.' || ch === 'f') ? 0.07 : 0;
     else rate = ch === '_' ? 0.08 : 0;
     if (this.rand() >= rate) return;
-    const tab = M.enc === 'dun' ? S.ENC.dun : p.x >= 18 ? S.ENC.overHard : S.ENC.overEasy;
+    const tab = M.enc === 'dun' ? S.ENC.dun : M.enc === 'hain' ? S.ENC.hain : p.x >= 18 ? S.ENC.overHard : S.ENC.overEasy;
     this.startBattle(p, pick(this.rand, tab), false);
   }
   changeMap(p, to) {
@@ -435,6 +478,7 @@ class Engine {
     this.bmap(old, { t: 'pl', id: p.id }, p.id);
     p.map = to.m; p.x = to.x; p.y = to.y; p.d = to.d; p.safe = 4; p.ui = null;
     p.acc.pos = { m: p.map, x: p.x, y: p.y, d: p.d };
+    { const rg = S.REGION(p.map); if (!(p.acc.seen || (p.acc.seen = [])).includes(rg)) { p.acc.seen.push(rg); this.tx(p, { t: 'toast', text: 'Neues Gebiet entdeckt: ' + S.REGION_NAME[rg] }); this.tx(p, { t: 'me', me: this.me(p) }); } }
     p.blk = p.map === 'dun' ? (p.acc.flags.plate ? [14, 9] : S.BLOCK_START.slice()) : null;
     this.tx(p, { t: 'map', m: p.map, x: p.x, y: p.y, d: p.d, blk: p.blk, players: this.others(p) });
     this.bmap(p.map, { t: 'pj', p: this.pub(p) }, p.id);
