@@ -314,7 +314,7 @@ const findP = name => { const low = String(name || '').trim().toLowerCase(); for
 function splitT(a, find) { const w = a.split(/\s+/).filter(Boolean); for (let k = w.length; k > 0; k--) { const t = find(w.slice(0, k).join(' ')); if (t) return [t, w.slice(k)]; } return [null, w.slice(1)]; }
 function audit(by, cmd, args, res) { db.audit.push({ at: Date.now(), by, byName: heroNames(by)[0] || by.slice(0, 14), cmd, args: String(args || '').slice(0, 120), ok: !!res.ok }); if (db.audit.length > 300) db.audit.splice(0, db.audit.length - 300); dirty = true; }
 function sendRole(c) { if (c && c.id) c.send({ t: 'role', role: roleOf(c.id), name: ROLE_NAME[roleOf(c.id)] || '' }); }
-function notifyRole(addr) { const c = byId.get(addr); if (c) sendRole(c); }
+function notifyRole(addr) { const c = byId.get(addr), p = engine.P.get(addr); if (p) p.staff = !!lvOf(addr); if (c) sendRole(c); }
 const GM_HELP = {
   gm: ['/wer – Spieler online', '/hin Name – zu Spieler reisen', '/her Name – Spieler herholen', '/gehe karte x y – zu Ort reisen', '/heilen [Name]',
     '/stumm Name Minuten', '/laut Name', '/kick Name', '/ansage Text'],
@@ -329,12 +329,13 @@ function gmExec(actor, cmd, args) {   // actor = Adresse; Ergebnis { ok, text }
     case 'hilfe': return { ok: true, text: 'Befehle: ' + GM_HELP.gm.concat(need(2) ? GM_HELP.admin : []).join(' · ') };
     case 'wer': { const L = [...engine.P.values()].filter(q => q.in).map(q => q.acc.name + ' (Lv ' + q.acc.lv + ', ' + S.mapName(q.map) + ')'); return { ok: true, text: L.length + ' online: ' + L.join(', ') }; }
     case 'hin': { const q = findP(a); if (!me || !q) return { ok: false, text: 'Spieler nicht gefunden.' };
-      if (S.isHome(q.map)) return { ok: false, text: q.acc.name + ' ist in einem privaten Zimmer.' }; if (engine.busy(me)) return { ok: false, text: 'Du bist gerade beschäftigt.' };
+      if (engine.busy(me)) return { ok: false, text: 'Du bist gerade beschäftigt.' };
       engine.changeMap(me, { m: q.map, x: q.x, y: q.y, d: 'd' }); return { ok: true, text: 'Du bist bei ' + q.acc.name + '.' }; }
     case 'her': { const q = findP(a); if (!me || !q) return { ok: false, text: 'Spieler nicht gefunden.' };
-      if (S.isHome(me.map)) return { ok: false, text: 'Nicht in ein privates Zimmer.' }; if (engine.busy(q)) return { ok: false, text: q.acc.name + ' ist gerade beschäftigt.' };
+      if (engine.busy(q)) return { ok: false, text: q.acc.name + ' ist gerade beschäftigt.' };
+      if (S.isHome(me.map)) q.gmVisit = me.map;   // darf im Zimmer bleiben, auch ohne Einladung
       engine.changeMap(q, { m: me.map, x: me.x, y: me.y, d: 'd' }); engine.tx(q, { t: 'toast', text: 'Ein Gamemaster hat dich zu sich geholt.' }); return { ok: true, text: q.acc.name + ' ist bei dir.' }; }
-    case 'gehe': { const [m, x, y] = parts; if (!me || !S.MAPS[m] || S.isHome(m)) return { ok: false, text: 'Unbekannte Karte. Karten: ' + ['town', 'over', 'hain', 'dun', 'inn', 'inn2', 'shop', 'smith', 'house'].join(', ') };
+    case 'gehe': { const [m, x, y] = parts; if (!me || !m || !S.MAPS[m]) return { ok: false, text: 'Unbekannte Karte. Karten: ' + ['town', 'over', 'hain', 'dun', 'inn', 'inn2', 'shop', 'smith', 'house'].join(', ') + ', Zimmer: room#hirsch#Heldenname' };
       const R = S.MAPS[m].rows; let tx = +x, ty = +y;
       if (!(tx >= 0 && ty >= 0 && R[ty] && S.walk(m, tx, ty, me.acc.flags))) {   // nächstes begehbares Feld
         const cx = isFinite(tx) ? tx : R[0].length >> 1, cy = isFinite(ty) ? ty : R.length >> 1; let best = 1e9;
@@ -527,6 +528,7 @@ function enter(c, id, acc) {
   if (old && old !== c) { old.send({ t: 'kicked', text: 'Du hast dich an einem anderen Gerät angemeldet.' }); old.id = null; old.close(); engine.leave(id); }
   c.id = id; byId.set(id, c);
   const p = engine.join(id, acc, m => c.send(m));
+  if (p) p.staff = !!lvOf(id);
   sendRole(c);
   if (!acc.guest) pushBal(id);
 }

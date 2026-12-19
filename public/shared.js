@@ -611,6 +611,7 @@ class Engine {
   inHome(o) { return !!o && o.in && !!o.acc.inn && o.map === S.myHome(o.acc); }   // Mieter ist in seinem Zimmer
   roomCount(m) { let n = 0; for (const q of this.P.values()) if (q.in && q.map === m) n++; return n; }
   mayStay(p) {
+    if (p.staff || p.gmVisit === p.map) return true;   // Admin/GM bzw. von einem GM hereingeholt
     const owner = S.homeOwner(p.map); if (owner === p.acc.name) return p.map === S.myHome(p.acc);
     const o = this.byName(owner); return this.inHome(o) && o.map === p.map && this.home(owner).guests.has(p.id);
   }
@@ -620,7 +621,7 @@ class Engine {
   }
   ownerLeft(p, m) {   // Mieter verlässt sein Zimmer: Besuch geht mit hinaus, Erlaubnisse und Einladungen verfallen
     if (this.homes) delete this.homes[p.acc.name];
-    for (const q of [...this.P.values()]) if (q.in && q.map === m && q !== p) this.evict(q, p.acc.name + ' hat das Zimmer verlassen, du gehst mit hinaus.');
+    for (const q of [...this.P.values()]) if (q.in && q.map === m && q !== p && !q.staff && q.gmVisit !== m) this.evict(q, p.acc.name + ' hat das Zimmer verlassen, du gehst mit hinaus.');
   }
   roomChanged(m) { const o = this.byName(S.homeOwner(m)); if (o && o.ui === 'myroom') this.roomInfo(o); }
   innMsg(p) {   // Wirtin: Stand der Buchung in diesem Gasthaus, oder Hinweis auf ein Zimmer in einem anderen
