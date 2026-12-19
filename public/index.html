@@ -173,12 +173,24 @@ function fit() {
   SC = Math.max(3, Math.min(8, Math.round(sc * (devicePixelRatio || 1))));   // volle Bildschirmschärfe
   cv.width = W * SC; cv.height = H * SC;
 }
-// Handy-Tastatur (Chat, Eingabefelder) verkleinert die Fensterhöhe: dann Grösse beibehalten, statt das Spiel zu schrumpfen
-let fitW = 0;
+// Handy-Tastatur (Chat, Namen, Eingabefelder) verkleinert die Fensterhöhe: Spielgrösse beibehalten statt schrumpfen
+// und das Spiel nur so weit nach oben schieben, dass das Eingabefeld über der Tastatur sichtbar bleibt.
+let fitW = 0, kbShift = 0;
 const typing = () => { const e = document.activeElement; return !!e && /^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName) && e.type !== 'button'; };
-addEventListener('resize', () => { if (fitW && innerWidth === fitW && typing()) return; fitW = innerWidth; fit(); });
-addEventListener('focusin', () => { if (typing()) document.body.classList.add('kb'); });
-addEventListener('focusout', () => setTimeout(() => { if (!typing()) { document.body.classList.remove('kb'); fitW = innerWidth; fit(); scrollTo(0, 0); } }, 120));
+function kbFix() {
+  if (!typing()) return;
+  const vv = window.visualViewport, top = vv ? vv.offsetTop : 0, h = vv ? vv.height : innerHeight;
+  const r = document.activeElement.getBoundingClientRect(), u = parseFloat(getComputedStyle(G).getPropertyValue('--u')) || 2;
+  const natBottom = r.bottom + kbShift, natTop = r.top + kbShift, pad = u * 8;
+  let need = Math.max(0, natBottom + pad - (top + h));
+  need = Math.min(need, Math.max(0, natTop - top - pad));   // Feld nie oben hinausschieben
+  if (Math.abs(need - kbShift) > 1) { kbShift = need; G.style.transform = kbShift ? 'translateY(' + (-kbShift) + 'px)' : ''; }
+}
+function kbReset() { kbShift = 0; G.style.transform = ''; document.body.classList.remove('kb'); }
+addEventListener('resize', () => { if (fitW && innerWidth === fitW && typing()) return kbFix(); fitW = innerWidth; fit(); });
+if (window.visualViewport) visualViewport.addEventListener('resize', () => { if (typing()) kbFix(); });
+addEventListener('focusin', () => { if (typing()) { document.body.classList.add('kb'); kbFix(); setTimeout(kbFix, 350); } });
+addEventListener('focusout', () => setTimeout(() => { if (!typing()) { kbReset(); fitW = innerWidth; fit(); scrollTo(0, 0); } }, 120));
 fitW = innerWidth; fit();
 try { mqFine.addEventListener('change', e => { FINE = e.matches; }); } catch { }
 addEventListener('pointerdown', e => { FINE = e.pointerType === 'mouse'; }, true);
