@@ -6,8 +6,8 @@ TS = 16; ROOT = '/home/claude/neorinth-rpg/'
 SZ = {"gasthaus": [560, 467], "schmiede": [560, 498], "haendler": [560, 496], "wohnhaus": [560, 510], "haeuschen": [560, 540], "kirche": [560, 601]}
 FRAC = {'2': 0.566, '3': 0.557, '4': 0.527, '5': 0.498, '6': 0.5, '': 0.5}
 # (Bild, Breite in Feldern, Tür-Spalte, unterste Reihe, Tür-Ziffer, gespiegelt) – muss zu BLD_TOWN in index.html passen
-BLD = [('gasthaus', 8, 5, 7, '2', 0), ('kirche', 7, 14, 7, '6', 0), ('schmiede', 7, 25, 7, '4', 0), ('haendler', 7, 21, 20, '3', 0),
-       ('wohnhaus', 6, 3, 20, '5', 0), ('haeuschen', 5, 11, 20, '', 1)]
+BLD = [('gasthaus', 8, 5, 7, '2', 0), ('kirche', 7, 14, 7, '6', 0), ('schmiede', 7, 25, 7, '4', 0), ('haendler', 7, 24, 20, '3', 0),
+       ('wohnhaus', 6, 3, 20, '5', 0)]
 def cover(img, wt, dx, dy, d, flip):
     im = Image.open(f'{ROOT}public/sprites/{img}.webp').convert('RGBA')
     if flip: im = ImageOps.mirror(im)
@@ -31,10 +31,11 @@ for b in BLD:
     if b[4]: R[b[3]][b[2]] = b[4]
 EXTRA = {}   # weitere Änderungen
 for x in range(22, 26): EXTRA[(x, 16)] = '.'          # alter Weg zum Händler (stand rechts neben dem Platz)
-for y in range(9, 21): EXTRA[(21, y)] = '.'           # Weg rechts vom Platz endet jetzt nicht mehr am Händler-Rücken
-EXTRA[(21, 21)] = ','                                  # Zugang zur Händlertür von der unteren Strasse
-EXTRA[(25, 21)] = '.'                                  # alter Zugang zum entfernten Häuschen
-for x in range(22, 26): EXTRA[(x, 22)] = '.'           # untere Strasse endet beim Händler
+for y in range(9, 22): EXTRA[(21, y)] = '.'           # kein Weg mehr rechts vom Platz
+for x in range(22, 25): EXTRA[(x, 22)] = ','           # untere Strasse bis zum Händler
+EXTRA[(25, 22)] = '.'
+EXTRA[(24, 21)] = ','                                  # Zugang zur Händlertür
+EXTRA[(25, 21)] = '.'
 EXTRA[(23, 9)] = 'N'   # Mädchen
 for (x, y), c in EXTRA.items():
     if R[y][x] not in 'H3': R[y][x] = c
