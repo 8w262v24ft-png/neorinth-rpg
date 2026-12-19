@@ -12,6 +12,7 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);overflow:hidden;font-family:'VT323',monospace;touch-action:none;user-select:none;-webkit-user-select:none}
 body{display:flex;align-items:center;justify-content:center;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+body.kb{align-items:flex-start}
 #g{position:relative;width:360px;height:640px;overflow:hidden;background:#000;font-size:calc(var(--u)*8.5)}
 canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}
 .hidden{display:none!important}
@@ -172,7 +173,13 @@ function fit() {
   SC = Math.max(3, Math.min(8, Math.round(sc * (devicePixelRatio || 1))));   // volle Bildschirmschärfe
   cv.width = W * SC; cv.height = H * SC;
 }
-addEventListener('resize', fit); fit();
+// Handy-Tastatur (Chat, Eingabefelder) verkleinert die Fensterhöhe: dann Grösse beibehalten, statt das Spiel zu schrumpfen
+let fitW = 0;
+const typing = () => { const e = document.activeElement; return !!e && /^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName) && e.type !== 'button'; };
+addEventListener('resize', () => { if (fitW && innerWidth === fitW && typing()) return; fitW = innerWidth; fit(); });
+addEventListener('focusin', () => { if (typing()) document.body.classList.add('kb'); });
+addEventListener('focusout', () => setTimeout(() => { if (!typing()) { document.body.classList.remove('kb'); fitW = innerWidth; fit(); scrollTo(0, 0); } }, 120));
+fitW = innerWidth; fit();
 try { mqFine.addEventListener('change', e => { FINE = e.matches; }); } catch { }
 addEventListener('pointerdown', e => { FINE = e.pointerType === 'mouse'; }, true);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
