@@ -1,13 +1,13 @@
 # Reiseplan: Kontinent Aurevar (Mythrandia)
 
-Karte: `public/sprites/weltkarte.webp` (Original `/home/claude/mage/welt/aurevar_karte_emsfeld.png`, Landkarte, Dorf als „Emsfeld“ beschriftet mit 24 Gebieten). Im Spiel: Menü »Weltkarte« oder Taste M.
+Karte: `public/sprites/weltkarte.webp` (Original `/home/claude/mage/welt/aurevar_karte_elmsfeld.png`, Landkarte, Dorf als „Elmsfeld“ beschriftet mit 24 Gebieten). Im Spiel: Menü »Weltkarte« oder Taste M.
 Drei Ebenen: Kontinent → Gebiet (Antippen eines entdeckten Gebiets) → Ortskarte (aktuelle Spielkarte).
 Erkundung: Bitfeld `acc.fog` (16-px-Zellen), Orte `acc.places` (`S.PLACES`, sichtbar ab 30 px Nähe), Gebietsnamen `acc.seen` (`S.REGION_LABEL`).
 Umrechnung Spielkarte → Kartenbild: `S.wmPos` (shared.js), Gebiete in `WREG` (index.html).
 
 | # | Gebiet | Stufe | Inhalt | Stand |
 |---|--------|-------|--------|-------|
-| 1 | Hirschental (Dorf Emsfeld) | 1–6 | Startdorf, Gasthaus, Laden, Schmiede, Ebene mit Schleim/Wolf/Hornisse; Orte Hohenfurt, Goldweide, Mühlenfeld | fertig (Dorf Emsfeld) |
+| 1 | Hirschental (Dorf Elmsfeld) | 1–6 | Startdorf, Gasthaus, Laden, Schmiede, Ebene mit Schleim/Wolf/Hornisse; Orte Hohenfurt, Goldweide, Mühlenfeld | fertig (Dorf Elmsfeld) |
 | 1a | Moosgrotte (NO-Rand Hirschental) | 5–9 | erster Dungeon, Grottenwächter | fertig |
 | 2 | Smaragdforst | 6–10 | Wald westlich, Bach, 3 Truhen, Pilzling/Moosspinne/Würgeranke; Orte Quellhain, Eichenheim, Grünwacht (Festung), Farnfurt | Wald fertig |
 | 3 | Silberauen / Ewigenhain | 9–13 | Flussland, Florias Tempel (Heiligtum), Lebensbaum (Verlies) | geplant |

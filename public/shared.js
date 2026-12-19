@@ -254,7 +254,7 @@ function genHain() {   // Smaragdforst: dichter Wald westlich des Hirschentals, 
 }
 const MAPS_ = {
   town: {
-    name: 'Emsfeld', rows: TOWN, enc: null,
+    name: 'Elmsfeld', rows: TOWN, enc: null,
     exits: { '1': { m: 'over', x: 6, y: 23, d: 'd' }, '2': { m: 'inn', x: 5, y: 8, d: 'u' }, '3': { m: 'shop', x: 5, y: 8, d: 'u' },
       '4': { m: 'smith', x: 5, y: 8, d: 'u' }, '5': { m: 'house', x: 5, y: 7, d: 'u' } },
     talk: {
@@ -289,7 +289,7 @@ const MAPS_ = {
 // Private Zimmer: jede Karte 'room#<Heldenname>' ist eine eigene Kopie der Vorlage 'room' (beliebig viele Mieter, keine Engpässe)
 S.isHome = m => typeof m === 'string' && m.startsWith('room#');
 // Gasthäuser: jedes hat sein Erdgeschoss (down), Obergeschoss mit Gästebuch (up) und eigene Zimmer 'room#<Gasthaus>#<Held>'
-S.INNS = { hirsch: { name: 'Gasthaus »Zum Hirschen«', town: 'Emsfeld', down: 'inn', up: 'inn2' } };
+S.INNS = { hirsch: { name: 'Gasthaus »Zum Hirschen«', town: 'Elmsfeld', down: 'inn', up: 'inn2' } };
 S.home = (at, name) => 'room#' + at + '#' + name;
 S.homeOwner = m => { const q = m.split('#'); return q[q.length - 1]; };   // Heldennamen enthalten kein '#'
 S.homeInn = m => { const q = m.split('#'); return q.length > 2 && S.INNS[q[1]] ? q[1] : 'hirsch'; };
@@ -312,10 +312,10 @@ S.wmPos = (m, x, y) => {
   if (m === 'hain') return { x: 515 - (39 - x) * 3.4, y: 560 + (y - 15) * 3.6 };
   if (m === 'dun') return { x: 650, y: 525 };
   if (m === 'town') return { x: 544 + (x - 14) * 0.9, y: 611 + (y - 15) * 0.9 };
-  return { x: 544, y: 611 };   // Häuser im Dorf Emsfeld
+  return { x: 544, y: 611 };   // Häuser im Dorf Elmsfeld
 };
 S.PLACES = {   // Ortsnamen auf dem Kartenbild: Punkt und Fläche der Beschriftung
-  hirschen: { n: 'Emsfeld', x: 544, y: 611, b: [534, 596, 616, 626] }, muehlenfeld: { n: 'Mühlenfeld', x: 583, y: 638, b: [573, 623, 665, 653] },
+  hirschen: { n: 'Elmsfeld', x: 544, y: 611, b: [534, 596, 616, 626] }, muehlenfeld: { n: 'Mühlenfeld', x: 583, y: 638, b: [573, 623, 665, 653] },
   hohenfurt: { n: 'Hohenfurt', x: 596, y: 511, b: [586, 496, 670, 526] }, goldweide: { n: 'Goldweide', x: 629, y: 536, b: [619, 521, 705, 551] },
   quellhain: { n: 'Quellhain', x: 458, y: 457, b: [448, 442, 530, 472] }, eichenheim: { n: 'Eichenheim', x: 498, y: 482, b: [488, 467, 578, 497] },
   gruenwacht: { n: 'Grünwacht', x: 403, y: 555, b: [393, 540, 480, 570] }, farnfurt: { n: 'Farnfurt', x: 458, y: 590, b: [448, 575, 525, 605] },
