@@ -1417,7 +1417,7 @@ function rmBits(r) {   // Bitfeld einer Gebietskarte (vom Server, ergänzt um la
   return (fogRB[r] = u);
 }
 function rmFog(r) {   // Nebel über der Gebietskarte: nur Erkundetes, entdeckte Ortsnamen, Titel/Legende/Kompass
-  const R = S.RMAPS[r], f0 = document.createElement('canvas'); f0.width = R.w / 2; f0.height = R.h / 2;
+  const R = S.RMAPS[r], f0 = document.createElement('canvas'); f0.width = R.w / 2; f0.height = R.h / 2;   // Nebel darf weich sein
   const f = f0.getContext('2d'); f.fillStyle = '#0b1020'; f.fillRect(0, 0, f0.width, f0.height);
   let sd = 7; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
   for (let i = 0; i < 60; i++) { const x0 = rnd() * f0.width, y0 = rnd() * f0.height, r0 = 30 + rnd() * 70, g0 = f.createRadialGradient(x0, y0, 0, x0, y0, r0);
@@ -1509,11 +1509,11 @@ function openWorldMap() {
   setLvl(1);
   const draw = () => {
     if (!WM.open) return;
-    const vw = Math.min(innerWidth * 0.94, 900), vh = innerHeight * 0.68, dpr = Math.min(2, devicePixelRatio || 1);
+    const vw = Math.min(innerWidth * 0.94, 900), vh = innerHeight * 0.68, dpr = Math.min(3, devicePixelRatio || 1);   // volle Bildschirmschärfe (iPhone 3x)
     const ar = WM.lvl === 1 ? 1024 / 1536 : WM.rm ? S.RMAPS[WM.rm].w / S.RMAPS[WM.rm].h : WM.lvl === 2 ? 1 : (() => { const R = S.MAPS[WM.local.m].rows; return R[0].length / R.length; })();
     const w = Math.round(Math.min(vw, vh * ar)), h = Math.round(w / ar);
     if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); c.style.width = w + 'px'; c.style.height = h + 'px'; }
-    q.setTransform(1, 0, 0, 1, 0, 0); q.fillStyle = '#0b1020'; q.fillRect(0, 0, c.width, c.height);
+    q.setTransform(1, 0, 0, 1, 0, 0); q.fillStyle = '#0b1020'; q.fillRect(0, 0, c.width, c.height); q.imageSmoothingEnabled = true; q.imageSmoothingQuality = 'high';
     const t = performance.now() / 1000, pu = (t % 1.4) / 1.4;
     const RI = WM.rm && RMIMG[WM.rm];
     if (WM.rm && RI.complete && RI.naturalWidth) {   // Gebietskarte
@@ -1538,7 +1538,7 @@ function openWorldMap() {
       q.fillStyle = '#c4283c'; q.beginPath(); q.arc(p.x, p.y, 7 * m, 0, 7); q.fill();
     } else {
       const L = WM.local, img = wmLocalCanvas(L.m), R = S.MAPS[L.m].rows, gw = R[0].length, gh = R.length, k = Math.min(c.width / gw, c.height / gh);
-      q.imageSmoothingEnabled = true; if (img) q.drawImage(img, 0, 0, gw * k, gh * k);
+      q.imageSmoothingEnabled = L.m === 'town'; if (img) q.drawImage(img, 0, 0, gw * k, gh * k); q.imageSmoothingEnabled = true;   // Kachelkarten pixelgenau, Dorfbild weich
       if (L.m !== 'town') { const b = fogB || S.fogBits(me && me.fog); q.fillStyle = '#0b1020';
         for (let y = 0; y < gh; y++) for (let xx = 0; xx < gw; xx++) { const w0 = S.wmPos(L.m, xx, y), ci = Math.floor(w0.y / S.FOG.cell) * S.FOG.w + Math.floor(w0.x / S.FOG.cell); if (!S.fogHas(b, ci)) q.fillRect(Math.floor(xx * k), Math.floor(y * k), Math.ceil(k) + 1, Math.ceil(k) + 1); } }
       const mx = (L.x + 0.5) * k, my = (L.y + 0.5) * k, r = Math.max(6, k * 0.7) ;
