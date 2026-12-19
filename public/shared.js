@@ -414,7 +414,7 @@ class Engine {
   me(p) {
     const a = p.acc, s = S.stats(a);
     return { name: a.name, cls: a.cls, sex: a.sex, hair: a.hair, spells: Object.keys(S.SPELLS).filter(k => S.knows(a, k)), lv: a.lv, xp: a.xp, need: S.xpNeed(a.lv), hp: a.hp, mp: a.mp, ip: a.ip || 0, ...s,
-      gold: a.gold, inv: a.inv, wpn: a.wpn, arm: a.arm, flags: a.flags, pvp: a.pvp, guest: !!a.guest, seen: a.seen || [], fog: a.fog || '', fogr: a.fogr || {}, places: a.places || [], mail: (a.mail || []).filter(l => !l.read).length, inn: a.inn ? (a.inn.slept ? 2 : 1) : 0 };
+      gold: a.gold, inv: a.inv, wpn: a.wpn, arm: a.arm, flags: a.flags, pvp: a.pvp, guest: !!a.guest, seen: a.seen || [], fog: a.fog || '', fogr: a.fogr || {}, places: a.places || [], mail: (a.mail || []).filter(l => !l.read).length, frIn: (a.freqIn || []).length, inn: a.inn ? (a.inn.slept ? 2 : 1) : 0 };
   }
   others(p) { const r = []; for (const q of this.P.values()) if (q.in && q.map === p.map && q.id !== p.id) r.push(this.pub(q)); return r; }
   pbusy(p) { this.bmap(p.map, { t: 'pb', id: p.id, busy: this.busy(p) }, p.id); }
@@ -442,6 +442,7 @@ class Engine {
     this.explore(p, true);
     if (acc.inn) this.gbChanged();
     const unread = (acc.mail || []).filter(l => !l.read).length;
+    if (!acc.guest) { this.frNotify(p, true); const fi = (acc.freqIn || []).length; if (fi) this.tx(p, { t: 'toast', text: fi === 1 ? (acc.freqIn[0] + ' möchte dein Freund sein (Menü → Freunde).') : fi + ' Freundschaftsanfragen warten (Menü → Freunde).' }); }
     if (unread && !acc.guest) this.tx(p, { t: 'toast', text: unread === 1 ? 'Im Briefkasten vor dem Gasthaus liegt ein Brief für dich.' : 'Im Briefkasten vor dem Gasthaus liegen ' + unread + ' Briefe für dich.' });
     return p;
   }
@@ -454,6 +455,7 @@ class Engine {
     if (S.isHome(p.map)) { if (S.homeOwner(p.map) === p.acc.name) this.ownerLeft(p, p.map); else this.roomChanged(p.map); }
     if (S.isHome(p.map) || p.acc.inn) this.gbChanged();
     this.bmap(p.map, { t: 'pl', id });
+    if (!p.acc.guest) this.frNotify(p, false);
     this.dirty(p);
   }
   handle(id, m) {
@@ -1141,6 +1143,79 @@ class Engine {
   }
 
   // ---- Chat & Rangliste ----
+  // ---- Freunde (gegenseitig, Anfrage nötig) und private Nachrichten ----
+  // acc.friends = [Namen], acc.freqIn = eingegangene Anfragen, acc.freqOut = gesendete Anfragen. Heldennamen sind eindeutig.
+  accOf(name) { const low = String(name || '').trim().toLowerCase(); if (!low) return null; return (this.o.accounts ? this.o.accounts() : []).find(a => a && !a.guest && a.name && a.name.toLowerCase() === low) || null; }
+  onlineOf(name) { for (const q of this.P.values()) if (q.in && q.acc.name === name) return q; return null; }
+  frArr(a, k) { if (!Array.isArray(a[k])) a[k] = []; return a[k]; }
+  frList(p) {
+    const a = p.acc, fr = this.frArr(a, 'friends').map(n => { const q = this.onlineOf(n), o = this.accOf(n); return { n, on: !!q, map: q ? S.mapName(q.map) : '', lv: o ? o.lv : 0, cls: o ? S.clsName(o.cls, o.sex) : '' }; })
+      .sort((x, y) => (y.on - x.on) || x.n.localeCompare(y.n));
+    this.tx(p, { t: 'friends', list: fr, inc: this.frArr(a, 'freqIn').slice(), out: this.frArr(a, 'freqOut').slice(), block: this.frArr(a, 'block').slice() });
+  }
+  frPush(name) { const q = this.onlineOf(name); if (q && q.ui === 'friends') this.frList(q); if (q) this.tx(q, { t: 'frn', n: (q.acc.freqIn || []).length }); }
+  frNotify(p, on) {   // Freunde sehen, wer online kommt oder geht
+    for (const q of this.P.values()) if (q.in && q !== p && (q.acc.friends || []).includes(p.acc.name)) {
+      if (on) this.tx(q, { t: 'toast', text: '👥 ' + p.acc.name + ' ist jetzt online.' });
+      if (q.ui === 'friends') this.frList(q);
+    }
+  }
+  on_friends(p) { if (p.acc.guest) return this.tx(p, { t: 'friends', guest: 1, list: [], inc: [], out: [] }); p.ui = 'friends'; this.frList(p); }
+  on_fr_add(p, m) {
+    const a = p.acc, say = text => this.tx(p, { t: 'frinfo', text });
+    if (a.guest) return say('Freunde gibt es nur mit verbundener Wallet.');
+    const o = this.accOf(m.name); if (!o) return say('Keinen Helden mit diesem Namen gefunden.');
+    if (o === a) return say('Dich selbst kannst du nicht hinzufügen.');
+    const F = this.frArr(a, 'friends'), I = this.frArr(a, 'freqIn'), O = this.frArr(a, 'freqOut');
+    if (F.includes(o.name)) return say(o.name + ' ist schon dein Freund.');
+    if (I.includes(o.name)) return this.on_fr_ok(p, { name: o.name, yes: 1 });   // hat dich schon gefragt: gleich annehmen
+    if (O.includes(o.name)) return say('Anfrage an ' + o.name + ' ist schon unterwegs.');
+    if (F.length >= 100) return say('Deine Freundesliste ist voll (100).');
+    if ((o.block || []).includes(a.name)) return say(o.name + ' nimmt keine Anfragen von dir an.');
+    O.push(o.name); this.frArr(o, 'freqIn').push(a.name); this.dirty(p);
+    const q = this.onlineOf(o.name); if (q) this.tx(q, { t: 'toast', text: '👥 ' + a.name + ' möchte dein Freund sein (Menü → Freunde).' });
+    this.frPush(o.name); say('Anfrage an ' + o.name + ' gesendet.'); if (p.ui === 'friends') this.frList(p);
+  }
+  on_fr_ok(p, m) {
+    const a = p.acc, o = this.accOf(m.name); if (a.guest || !o) return;
+    const I = this.frArr(a, 'freqIn'); if (!I.includes(o.name)) return;
+    a.freqIn = I.filter(n => n !== o.name); o.freqOut = this.frArr(o, 'freqOut').filter(n => n !== a.name);
+    if (m.yes) {
+      if (!this.frArr(a, 'friends').includes(o.name)) a.friends.push(o.name);
+      if (!this.frArr(o, 'friends').includes(a.name)) o.friends.push(a.name);
+      const q = this.onlineOf(o.name); if (q) this.tx(q, { t: 'toast', text: '👥 ' + a.name + ' hat deine Freundschaftsanfrage angenommen.' });
+      this.tx(p, { t: 'frinfo', text: o.name + ' ist jetzt dein Freund.' });
+    }
+    this.dirty(p); this.frPush(o.name); if (p.ui === 'friends') this.frList(p); this.tx(p, { t: 'frn', n: a.freqIn.length });
+  }
+  on_fr_del(p, m) {   // Freund entfernen oder Anfrage zurückziehen – auf beiden Seiten
+    const a = p.acc, o = this.accOf(m.name), n = o ? o.name : String(m.name || ''); if (a.guest || !n) return;
+    for (const k of ['friends', 'freqIn', 'freqOut']) a[k] = this.frArr(a, k).filter(x => x !== n);
+    if (o) for (const k of ['friends', 'freqIn', 'freqOut']) o[k] = this.frArr(o, k).filter(x => x !== a.name);
+    this.dirty(p); this.frPush(n); if (p.ui === 'friends') this.frList(p);
+    this.tx(p, { t: 'frinfo', text: n + ' wurde aus deiner Liste entfernt.' });
+  }
+  on_whisper(p, m) {   // private Nachricht an einen Spieler, der online ist
+    const now = this.now(), say = text => this.tx(p, { t: 'wherr', to: m.to, text });
+    if (typeof m.text !== 'string') return; if (now - (p.lastPm || 0) < 700) return say('Bitte etwas langsamer schreiben.');
+    const text = m.text.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 200); if (!text) return;
+    if (p.acc.mute && p.acc.mute > Date.now()) return say('Du bist stummgeschaltet (noch ' + Math.ceil((p.acc.mute - Date.now()) / 60e3) + ' Min.).');
+    const low = String(m.to || '').trim().toLowerCase(); let q = null;
+    for (const r of this.P.values()) if (r.in && r.acc.name.toLowerCase() === low) { q = r; break; }
+    if (!q) return say((this.accOf(m.to) ? this.accOf(m.to).name + ' ist gerade nicht online. Schick einen Brief aus dem Briefkasten.' : 'Niemand mit diesem Namen ist online.'));
+    if (q === p) return say('An dich selbst kannst du nicht schreiben.');
+    if ((q.acc.block || []).includes(p.acc.name)) return say(q.acc.name + ' möchte keine Nachrichten von dir.');
+    p.lastPm = now;
+    const msg = { t: 'wh', from: p.acc.name, to: q.acc.name, text, at: Date.now(), fr: (q.acc.friends || []).includes(p.acc.name) ? 1 : 0 };
+    this.tx(q, msg); this.tx(p, msg);
+  }
+  on_block(p, m) {   // Spieler ignorieren: keine privaten Nachrichten und Anfragen mehr
+    const a = p.acc; if (a.guest) return; const B = this.frArr(a, 'block'), n = String(m.name || '').trim(); if (!n) return;
+    const o = this.accOf(n), name = o ? o.name : n;
+    if (m.off) a.block = B.filter(x => x !== name); else if (!B.includes(name) && B.length < 200) { B.push(name); a.freqIn = this.frArr(a, 'freqIn').filter(x => x !== name); if (o) o.freqOut = this.frArr(o, 'freqOut').filter(x => x !== a.name); }
+    this.dirty(p); if (p.ui === 'friends') this.frList(p);
+    this.tx(p, { t: 'frinfo', text: m.off ? name + ' wird nicht mehr ignoriert.' : name + ' wird ignoriert.' });
+  }
   on_chat(p, m) {
     const now = this.now();
     if (now - p.lastChat < 1200 || typeof m.text !== 'string') return;

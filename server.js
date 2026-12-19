@@ -655,7 +655,9 @@ function hello(c, m) {
     const k = w.list.indexOf(m.id); if (k < 0) return;
     const h = db.heroes[m.id];
     payLoot(c.addr, h);                                  // offene Beute vorher auszahlen
-    w.list.splice(k, 1); delete db.heroes[m.id]; if (w.active === m.id) w.active = null;
+    w.list.splice(k, 1); delete db.heroes[m.id];
+    for (const o of Object.values(db.heroes)) for (const f of ['friends', 'freqIn', 'freqOut']) if (Array.isArray(o[f])) o[f] = o[f].filter(n => n !== h.name);   // Name wird frei: aus allen Freundeslisten nehmen
+    if (w.active === m.id) w.active = null;
     dirty = true; save();
     return sendHeroes(c, { info: h.name + ' wurde gelöscht.' });
   }
