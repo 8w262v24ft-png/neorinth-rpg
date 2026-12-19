@@ -293,6 +293,97 @@ async function walletInfo(c) {
     hist: (acc.hist || []).slice().reverse(), ready: !!E.MNEMONIC, game: await gameAddress() });
 }
 
+// ---------------- Admin / Gamemaster ----------------
+// Rechte hängen an der Keplr-Adresse. ADMINS (Umgebungsvariable, kommagetrennt) = Besitzer, im Spiel nicht änderbar.
+// db.roles: { adresse: 'admin' | 'gm' }, db.bans: { adresse: { by, at, why } }, db.audit: letzte 300 Aktionen.
+db.roles = db.roles || {}; db.bans = db.bans || {}; db.audit = db.audit || [];
+const OWNERS = (E.ADMINS || '').split(',').map(x => x.trim()).filter(Boolean);
+const LV = { owner: 3, admin: 2, gm: 1 };
+const roleOf = addr => !addr || addr.startsWith('g:') ? null : OWNERS.includes(addr) ? 'owner' : db.roles[addr] || null;
+const lvOf = addr => LV[roleOf(addr)] || 0;
+const ROLE_NAME = { owner: 'Besitzer', admin: 'Admin', gm: 'Gamemaster' };
+const heroNames = addr => ((db.wallets[addr] && db.wallets[addr].list) || []).map(id => db.heroes[id] && db.heroes[id].name).filter(Boolean);
+function addrOf(x) {   // Adresse aus Adresse oder Heldenname
+  x = String(x || '').trim(); if (/^cosmos1[0-9a-z]{20,90}$/.test(x) || db.wallets[x] || db.roles[x] || db.bans[x]) return x;
+  const low = x.toLowerCase();
+  for (const [a, w] of Object.entries(db.wallets)) if ((w.list || []).some(id => db.heroes[id] && db.heroes[id].name.toLowerCase() === low)) return a;
+  return null;
+}
+const findP = name => { const low = String(name || '').trim().toLowerCase(); for (const q of engine.P.values()) if (q.in && q.acc.name.toLowerCase() === low) return q; return null; };
+// Heldennamen dürfen Leerzeichen haben: längsten passenden Anfang als Ziel nehmen, Rest = weitere Angaben
+function splitT(a, find) { const w = a.split(/\s+/).filter(Boolean); for (let k = w.length; k > 0; k--) { const t = find(w.slice(0, k).join(' ')); if (t) return [t, w.slice(k)]; } return [null, w.slice(1)]; }
+function audit(by, cmd, args, res) { db.audit.push({ at: Date.now(), by, byName: heroNames(by)[0] || by.slice(0, 14), cmd, args: String(args || '').slice(0, 120), ok: !!res.ok }); if (db.audit.length > 300) db.audit.splice(0, db.audit.length - 300); dirty = true; }
+function sendRole(c) { if (c && c.id) c.send({ t: 'role', role: roleOf(c.id), name: ROLE_NAME[roleOf(c.id)] || '' }); }
+function notifyRole(addr) { const c = byId.get(addr); if (c) sendRole(c); }
+const GM_HELP = {
+  gm: ['/wer – Spieler online', '/hin Name – zu Spieler reisen', '/her Name – Spieler herholen', '/gehe karte x y – zu Ort reisen', '/heilen [Name]',
+    '/stumm Name Minuten', '/laut Name', '/kick Name', '/ansage Text'],
+  admin: ['/geben Name Gegenstand [Anzahl]', '/sperren Name|Adresse [Grund]', '/entsperren Adresse', '/rolle Name|Adresse gm|admin|keine'],
+};
+function gmExec(actor, cmd, args) {   // actor = Adresse; Ergebnis { ok, text }
+  const lv = lvOf(actor), me = byId.get(actor) && engine.P.get(actor), a = String(args || '').trim(), parts = a.split(/\s+/).filter(Boolean);
+  const need = n => lv >= n;
+  const outrank = addr => lv === 3 || lvOf(addr) < lv;
+  if (!need(1)) return { ok: false, text: 'Keine Berechtigung.' };
+  switch (cmd) {
+    case 'hilfe': return { ok: true, text: 'Befehle: ' + GM_HELP.gm.concat(need(2) ? GM_HELP.admin : []).join(' · ') };
+    case 'wer': { const L = [...engine.P.values()].filter(q => q.in).map(q => q.acc.name + ' (Lv ' + q.acc.lv + ', ' + S.mapName(q.map) + ')'); return { ok: true, text: L.length + ' online: ' + L.join(', ') }; }
+    case 'hin': { const q = findP(a); if (!me || !q) return { ok: false, text: 'Spieler nicht gefunden.' };
+      if (S.isHome(q.map)) return { ok: false, text: q.acc.name + ' ist in einem privaten Zimmer.' }; if (engine.busy(me)) return { ok: false, text: 'Du bist gerade beschäftigt.' };
+      engine.changeMap(me, { m: q.map, x: q.x, y: q.y, d: 'd' }); return { ok: true, text: 'Du bist bei ' + q.acc.name + '.' }; }
+    case 'her': { const q = findP(a); if (!me || !q) return { ok: false, text: 'Spieler nicht gefunden.' };
+      if (S.isHome(me.map)) return { ok: false, text: 'Nicht in ein privates Zimmer.' }; if (engine.busy(q)) return { ok: false, text: q.acc.name + ' ist gerade beschäftigt.' };
+      engine.changeMap(q, { m: me.map, x: me.x, y: me.y, d: 'd' }); engine.tx(q, { t: 'toast', text: 'Ein Gamemaster hat dich zu sich geholt.' }); return { ok: true, text: q.acc.name + ' ist bei dir.' }; }
+    case 'gehe': { const [m, x, y] = parts; if (!me || !S.MAPS[m] || S.isHome(m)) return { ok: false, text: 'Unbekannte Karte. Karten: ' + ['town', 'over', 'hain', 'dun', 'inn', 'inn2', 'shop', 'smith', 'house'].join(', ') };
+      const R = S.MAPS[m].rows; let tx = +x, ty = +y;
+      if (!(tx >= 0 && ty >= 0 && R[ty] && S.walk(m, tx, ty, me.acc.flags))) {   // nächstes begehbares Feld
+        const cx = isFinite(tx) ? tx : R[0].length >> 1, cy = isFinite(ty) ? ty : R.length >> 1; let best = 1e9;
+        for (let yy = 0; yy < R.length; yy++) for (let xx = 0; xx < R[0].length; xx++) { const d = (xx - cx) ** 2 + (yy - cy) ** 2; if (d < best && S.walk(m, xx, yy, me.acc.flags)) { best = d; tx = xx; ty = yy; } } }
+      if (engine.busy(me)) return { ok: false, text: 'Du bist gerade beschäftigt.' };
+      engine.changeMap(me, { m, x: tx, y: ty, d: 'd' }); return { ok: true, text: 'Gereist nach ' + S.mapName(m) + ' (' + tx + ', ' + ty + ').' }; }
+    case 'heilen': { const q = a ? findP(a) : me; if (!q) return { ok: false, text: 'Spieler nicht gefunden.' };
+      const st = S.stats(q.acc); q.acc.hp = st.mhp; q.acc.mp = st.mmp; engine.tx(q, { t: 'me', me: engine.me(q) }); engine.dirty(q); return { ok: true, text: q.acc.name + ' ist geheilt.' }; }
+    case 'stumm': { const [q, r] = splitT(a, findP); const min = Math.max(1, Math.min(10080, +r[0] || 10)); if (!q) return { ok: false, text: 'Spieler nicht gefunden.' };
+      if (!outrank(q.id)) return { ok: false, text: 'Das darfst du bei dieser Person nicht.' };
+      q.acc.mute = Date.now() + min * 60e3; engine.dirty(q); engine.tx(q, { t: 'toast', text: 'Du wurdest für ' + min + ' Minuten stummgeschaltet.' }); return { ok: true, text: q.acc.name + ' ist ' + min + ' Minuten stumm.' }; }
+    case 'laut': { const q = findP(a); if (!q) return { ok: false, text: 'Spieler nicht gefunden.' }; q.acc.mute = 0; engine.dirty(q); engine.tx(q, { t: 'toast', text: 'Du darfst wieder schreiben.' }); return { ok: true, text: q.acc.name + ' darf wieder schreiben.' }; }
+    case 'kick': { const q = findP(a); if (!q) return { ok: false, text: 'Spieler nicht gefunden.' }; if (!outrank(q.id)) return { ok: false, text: 'Das darfst du bei dieser Person nicht.' };
+      const c = byId.get(q.id); if (c) { c.send({ t: 'kicked', text: 'Du wurdest von einem Gamemaster vom Server getrennt.' }); c.close(); } return { ok: true, text: q.acc.name + ' wurde getrennt.' }; }
+    case 'ansage': { if (!a) return { ok: false, text: 'Text fehlt.' }; engine.ball({ t: 'announce', text: a.slice(0, 200), by: ROLE_NAME[roleOf(actor)] }); return { ok: true, text: 'Ansage gesendet.' }; }
+    case 'geben': { if (!need(2)) return { ok: false, text: 'Nur für Admins.' }; const [q, r] = splitT(a, findP); const it = r[0], n = Math.max(1, Math.min(99, +r[1] || 1));
+      if (!q) return { ok: false, text: 'Spieler nicht gefunden.' }; if (!S.ITEMS[it]) return { ok: false, text: 'Unbekannter Gegenstand. Gegenstände: ' + Object.keys(S.ITEMS).join(', ') };
+      q.acc.inv[it] = (q.acc.inv[it] || 0) + n; engine.tx(q, { t: 'me', me: engine.me(q) }); engine.tx(q, { t: 'toast', text: 'Du hast ' + n + '× ' + S.ITEMS[it].n + ' erhalten.' }); engine.dirty(q);
+      return { ok: true, text: q.acc.name + ' erhält ' + n + '× ' + S.ITEMS[it].n + '.' }; }
+    case 'sperren': { if (!need(2)) return { ok: false, text: 'Nur für Admins.' }; const [ad, r] = splitT(a, addrOf); if (!ad) return { ok: false, text: 'Adresse oder Held nicht gefunden.' };
+      if (ad === actor || !outrank(ad) || OWNERS.includes(ad)) return { ok: false, text: 'Das darfst du bei dieser Person nicht.' };
+      db.bans[ad] = { by: actor, at: Date.now(), why: r.join(' ').slice(0, 120) }; dirty = true;
+      const c = byId.get(ad); if (c) { c.send({ t: 'fatal', text: 'Diese Wallet wurde gesperrt.' }); c.close(); }
+      return { ok: true, text: 'Gesperrt: ' + (heroNames(ad).join(', ') || ad) }; }
+    case 'entsperren': { if (!need(2)) return { ok: false, text: 'Nur für Admins.' }; const ad = addrOf(a); if (!ad || !db.bans[ad]) return { ok: false, text: 'Keine Sperre gefunden.' };
+      delete db.bans[ad]; dirty = true; return { ok: true, text: 'Entsperrt: ' + (heroNames(ad).join(', ') || ad) }; }
+    case 'rolle': { if (!need(2)) return { ok: false, text: 'Nur für Admins.' }; const [ad, rr] = splitT(a, addrOf), r = ({ gm: 'gm', admin: 'admin', keine: null, none: null })[rr[0]];
+      if (!ad) return { ok: false, text: 'Adresse oder Held nicht gefunden.' }; if (r === undefined) return { ok: false, text: 'Rolle: gm, admin oder keine.' };
+      if (OWNERS.includes(ad)) return { ok: false, text: 'Besitzer-Rechte werden nur in den Server-Einstellungen geändert.' };
+      if ((r === 'admin' || db.roles[ad] === 'admin') && lv < 3) return { ok: false, text: 'Admins ernennen oder entfernen kann nur der Besitzer.' };
+      if (ad === actor) return { ok: false, text: 'Die eigene Rolle kannst du nicht ändern.' };
+      if (r) db.roles[ad] = r; else delete db.roles[ad]; dirty = true; notifyRole(ad);
+      return { ok: true, text: (heroNames(ad).join(', ') || ad) + ': ' + (r ? ROLE_NAME[r] : 'keine Rolle') }; }
+  }
+  return { ok: false, text: 'Unbekannter Befehl. /hilfe zeigt alle Befehle.' };
+}
+function gmState(actor) {   // Daten für Verwaltung (im Spiel und Admin-Seite)
+  const lv = lvOf(actor);
+  const online = [...engine.P.values()].filter(q => q.in).map(q => ({ name: q.acc.name, lv: q.acc.lv, map: S.mapName(q.map), guest: !!q.acc.guest, role: roleOf(q.id), muted: q.acc.mute > Date.now() }));
+  const out = { me: { addr: actor, role: roleOf(actor), names: heroNames(actor) }, online };
+  if (lv >= 2) {
+    out.roles = OWNERS.map(a => ({ addr: a, role: 'owner', names: heroNames(a) })).concat(Object.entries(db.roles).filter(([a]) => !OWNERS.includes(a)).map(([a, r]) => ({ addr: a, role: r, names: heroNames(a) })));
+    out.bans = Object.entries(db.bans).map(([a, b]) => ({ addr: a, names: heroNames(a), at: b.at, why: b.why }));
+    out.audit = db.audit.slice(-80).reverse();
+    out.items = Object.entries(S.ITEMS).map(([k, v]) => [k, v.n]);
+  }
+  return out;
+}
+
 // ---------------- HTTP ----------------
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.css': 'text/css' };
 // Versions-Kennungen: Inhalt-Hash je Datei. Mit ?v=… darf der Browser die Datei ein Jahr behalten (immutable),
@@ -330,10 +421,22 @@ const server = http.createServer(async (req, res) => {
       if (!(await verifyADR36(address, 'Neorinth Login ' + nonce, pubKey, signature))) return json(res, 401, { error: 'Signatur ungültig.' });
       return json(res, 200, newSession(address));
     }
+    if (url.pathname.startsWith('/api/admin/')) {
+      const tok = String(req.headers.authorization || '').replace(/^Bearer /, ''), ses = sessions.get(tok);
+      if (!ses || ses.exp < Date.now()) return json(res, 401, { error: 'Bitte mit Keplr anmelden.' });
+      if (!lvOf(ses.addr)) return json(res, 403, { error: 'Diese Wallet hat keine Admin- oder Gamemaster-Rechte.' });
+      if (url.pathname === '/api/admin/state') return json(res, 200, gmState(ses.addr));
+      if (url.pathname === '/api/admin/do' && req.method === 'POST') {
+        const { cmd, args } = await body(req); const c = String(cmd || '');
+        if (['hin', 'her', 'gehe'].includes(c)) return json(res, 400, { error: 'Diese Befehle gehen nur im Spiel.' });
+        const r = gmExec(ses.addr, c, args); audit(ses.addr, c, args, r); save(); return json(res, 200, { ...r, state: gmState(ses.addr) });
+      }
+      return json(res, 404, { error: 'Unbekannt.' });
+    }
     if (TEST_LOGIN && url.pathname === '/api/testlogin' && req.method === 'POST') {
       const { address } = await body(req); return json(res, 200, newSession(String(address)));
     }
-    let f = url.pathname === '/' ? '/index.html' : url.pathname;
+    let f = url.pathname === '/' ? '/index.html' : url.pathname === '/admin' ? '/admin.html' : url.pathname;
     const gzOk = /\bgzip\b/.test(req.headers['accept-encoding'] || '');
     if (f === '/index.html') {   // mit eingesetzten Versions-Kennungen
       const head = { 'content-type': TYPES['.html'], 'cache-control': 'no-cache', etag: ASSET.htmlTag, vary: 'Accept-Encoding' };
@@ -407,6 +510,8 @@ class Conn {
     if (this.id && m.t === 'wallet') return walletInfo(this);
     if (this.id && m.t === 'signed') return finishSign(this, m);
     if (this.id && m.t === 'switch') return switchHero(this);
+    if (this.id && m.t === 'gm') { const r = gmExec(this.id, String(m.cmd || ''), m.args); if (lvOf(this.id) && m.cmd !== 'hilfe' && m.cmd !== 'wer') audit(this.id, String(m.cmd || ''), m.args, r); return this.send({ t: 'gmres', ...r }); }
+    if (this.id && m.t === 'gm_state') return lvOf(this.id) ? this.send({ t: 'gmstate', s: gmState(this.id) }) : null;
     if (this.id) return engine.handle(this.id, m);
     hello(this, m);
   }
@@ -422,6 +527,7 @@ function enter(c, id, acc) {
   if (old && old !== c) { old.send({ t: 'kicked', text: 'Du hast dich an einem anderen Gerät angemeldet.' }); old.id = null; old.close(); engine.leave(id); }
   c.id = id; byId.set(id, c);
   const p = engine.join(id, acc, m => c.send(m));
+  sendRole(c);
   if (!acc.guest) pushBal(id);
 }
 function heroList(addr) {
@@ -445,6 +551,7 @@ function hello(c, m) {
   if (m.t === 'hello') {
     const s = sessions.get(m.token);
     if (!s || s.exp < Date.now()) { c.send({ t: 'fatal', text: 'Anmeldung abgelaufen. Bitte neu verbinden.' }); return c.close(); }
+    if (db.bans[s.addr]) { c.send({ t: 'fatal', text: 'Diese Wallet wurde gesperrt.' + (db.bans[s.addr].why ? ' Grund: ' + db.bans[s.addr].why : '') }); return c.close(); }
     c.addr = s.addr; db.wallets[c.addr] = db.wallets[c.addr] || { list: [], active: null };
     return sendHeroes(c);
   }

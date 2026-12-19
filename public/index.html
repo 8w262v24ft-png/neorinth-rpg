@@ -103,6 +103,8 @@ input,textarea{font:inherit;color:var(--ink);background:#0007;border:calc(var(--
 #g.wide #title .win{width:calc(var(--u)*230)}
 #g.wide #logo{top:12%;left:0;right:50%}
 .key{display:inline-block;min-width:1.2em;color:var(--dim);font-size:.85em}
+.gmb{justify-content:flex-end!important;gap:2px;flex-wrap:wrap}.gmb button{font-size:.8em;padding:2px 5px}
+.announce{position:fixed;left:50%;top:12%;transform:translateX(-50%);z-index:60;max-width:88vw;padding:10px 16px;background:rgba(20,16,60,.94);border:2px solid #e8c25a;color:#ffe9a8;font:15px/1.35 inherit;border-radius:6px;text-align:center;transition:opacity 1.2s;pointer-events:none}
 </style>
 </head>
 <body>
@@ -638,6 +640,10 @@ function handle(m) {
     case 'pb': { const o = others.get(m.id); if (o) o.busy = m.busy; break; }
     case 'dlg': showDlg(m.text); break;
     case 'toast': toast(m.text); break;
+    case 'role': myRole = m.role; myRoleName = m.name; if (panelKind === 'menu') openMenu(); break;
+    case 'gmstate': gmS = m.s; openGm(); break;
+    case 'gmres': gmInfo = m.text; if (panelKind === 'gm') send({ t: 'gm_state' }); else if (panelKind === 'chat') addChat({ id: '', name: '⚙', text: m.text, m: '' }); else toast(m.text); break;
+    case 'announce': showAnnounce(m); break;
     case 'shop': openShop(m); break;
     case 'post': postData = m; if (panelKind !== 'post') postView = 'box'; renderPost(); break;
     case 'post_sent': postDraft = null; postView = 'box'; break;
@@ -1092,6 +1098,11 @@ const ACTIONS = {
   status: () => openStatus(), items: () => openItems(), players: () => openPlayers(), rank: () => send({ t: 'rank' }), wallet: () => online ? send({ t: 'wallet' }) : openWallet(null), help: () => openHelp(),
   use: v => send({ t: 'use', i: v }),
   myroom: () => send({ t: 'room_info' }),
+  gm: () => send({ t: 'gm_state' }),
+  gmdo: (v) => { const [cmd, ...a] = v.split('|'); gmSend(cmd, a.join(' ')); },
+  gmrole: () => { const w = $('gmWho').value.trim(), r = $('gmRole').value; if (w) gmSend('rolle', w + ' ' + r); },
+  gmsay: () => { const t = $('gmSay').value.trim(); if (t) gmSend('ansage', t); },
+  gmcmd: () => { const t = $('gmCmd').value.trim().replace(/^\//, ''); if (t) { const i = t.indexOf(' '); gmSend(i < 0 ? t : t.slice(0, i), i < 0 ? '' : t.slice(i + 1)); } },
   worldmap: () => { closePanel(); openWorldMap(); },
   knock: v => { gbInfo = ''; send({ t: 'knock', to: v }); },
   kick: v => send({ t: 'room_kick', id: v }),
@@ -1110,7 +1121,7 @@ $('bMenu').onclick = () => openMenu();
 $('bChat').onclick = () => openChat();
 function openMenu() {
   if (mode !== 'world') return;
-  const items = [['status', 'Status'], ['items', 'Gegenstände'], ['worldmap', 'Weltkarte']].concat(me.inn ? [['myroom', 'Mein Zimmer']] : []).concat([['players', 'Spieler in der Nähe'], ['rank', 'Rangliste'], ['wallet', 'Wallet · ' + TOK()], ['help', 'Hilfe']]).concat(walletMode() ? [['switch', 'Held wechseln']] : []);
+  const items = [['status', 'Status'], ['items', 'Gegenstände'], ['worldmap', 'Weltkarte']].concat(me.inn ? [['myroom', 'Mein Zimmer']] : []).concat([['players', 'Spieler in der Nähe'], ['rank', 'Rangliste'], ['wallet', 'Wallet · ' + TOK()], ['help', 'Hilfe']]).concat(myRole ? [['gm', '⚙ ' + myRoleName]] : []).concat(walletMode() ? [['switch', 'Held wechseln']] : []);
   panel('MENÜ', items.map(([a, l]) => `<button class="cur" data-a="${a}">${l}</button>`).join(''), [['Schließen', closePanel]], 'menu');
 }
 function bar(v, m, c) { return `<span class="bar" style="width:100%"><i style="width:${Math.max(0, v / m * 100)}%;background:${c}"></i></span>`; }
@@ -1141,6 +1152,34 @@ function openItems() {
     return `<div class="row"><span>${esc(it.n)} ×${n}<br><span class="mini">${esc(it.d)}</span></span>${act ? `<button data-a="use" data-v="${k}">${act}</button>` : ''}</div>`;
   }).join('') || '<p>Dein Beutel ist leer.</p>';
   panel('GEGENSTÄNDE', rows, [['Zurück', openMenu]], 'items');
+}
+// ---- Admin / Gamemaster (Rechte an der Wallet, Server prüft jeden Befehl) ----
+let myRole = null, myRoleName = '', gmS = null, gmInfo = '';
+function gmSend(cmd, args) { send({ t: 'gm', cmd, args: args || '' }); }
+function openGm() {
+  const s = gmS; if (!s) return;
+  const adm = myRole === 'owner' || myRole === 'admin';
+  const RN = { owner: 'Besitzer', admin: 'Admin', gm: 'GM' };
+  const pl = s.online.map(o => { const n = esc(o.name), v = esc(o.name);
+    return `<div class="row"><span>${n} <span class="mini">Lv${o.lv} · ${esc(o.map)}${o.role ? ' · ' + RN[o.role] : ''}${o.muted ? ' · stumm' : ''}</span></span></div>
+    <div class="row gmb">${o.name === me.name ? `<button data-a="gmdo" data-v="heilen|${v}">Heilen</button>` : `<button data-a="gmdo" data-v="hin|${v}">Hin</button><button data-a="gmdo" data-v="her|${v}">Her</button><button data-a="gmdo" data-v="heilen|${v}">Heilen</button>${o.muted ? `<button data-a="gmdo" data-v="laut|${v}">Laut</button>` : `<button data-a="gmdo" data-v="stumm|${v} 10">Stumm</button>`}<button data-a="gmdo" data-v="kick|${v}">Kick</button>`}</div>`; }).join('');
+  let h = (gmInfo ? `<p class="mini" style="color:var(--gold)">${esc(gmInfo)}</p>` : '') +
+    `<p class="lbl">Online (${s.online.length})</p>` + pl +
+    `<p class="lbl">Ansage an alle</p><input id="gmSay" maxlength="200" placeholder="Text"><button data-a="gmsay">Senden</button>` +
+    `<p class="lbl">Befehl</p><input id="gmCmd" maxlength="160" placeholder="/hilfe"><button data-a="gmcmd">Ausführen</button>`;
+  if (adm) {
+    h += `<p class="lbl">Rechte</p>` + s.roles.map(r => `<div class="row"><span>${esc(r.names.join(', ') || r.addr.slice(0, 16) + '…')} <span class="mini">${RN[r.role]}</span></span><span>${r.role === 'owner' || (r.role === 'admin' && myRole !== 'owner') || r.addr === s.me.addr ? '' : `<button data-a="gmdo" data-v="rolle|${esc(r.addr)} keine">Entfernen</button>`}</span></div>`).join('') +
+      `<input id="gmWho" placeholder="Heldenname oder cosmos1…"><select id="gmRole"><option value="gm">Gamemaster</option>${myRole === 'owner' ? '<option value="admin">Admin</option>' : ''}</select><button data-a="gmrole">Recht vergeben</button>` +
+      `<p class="lbl">Gesperrte Wallets</p>` + (s.bans.map(b => `<div class="row"><span>${esc(b.names.join(', ') || b.addr.slice(0, 16) + '…')} <span class="mini">${esc(b.why || '')}</span></span><span><button data-a="gmdo" data-v="entsperren|${esc(b.addr)}">Entsperren</button></span></div>`).join('') || '<p class="mini">Keine.</p>') +
+      `<p class="mini">Mehr (Protokoll, Gegenstände geben, sperren): <a href="/admin" target="_blank" style="color:var(--gold)">Admin-Seite</a> oder Befehle wie /geben, /sperren.</p>`;
+  }
+  panel('⚙ ' + myRoleName.toUpperCase(), h, [['Aktualisieren', () => send({ t: 'gm_state' })], ['Zurück', openMenu]], 'gm');
+  for (const [id, a] of [['gmSay', 'gmsay'], ['gmCmd', 'gmcmd']]) { const i = $(id); if (i) i.onkeydown = e => { if (e.key === 'Enter') ACTIONS[a](); }; }
+}
+function showAnnounce(m) {
+  const d = document.createElement('div'); d.className = 'announce'; d.textContent = '📣 ' + (m.by ? m.by + ': ' : '') + m.text;
+  document.body.appendChild(d); setTimeout(() => { d.style.opacity = 0; setTimeout(() => d.remove(), 1200); }, 9000);
+  chatLog.push({ id: '', name: '📣 ' + (m.by || 'Ansage'), text: m.text, m: '' }); if (chatLog.length > 60) chatLog.shift();
 }
 function openPlayers() {
   const list = [...others.values()];
@@ -1491,7 +1530,8 @@ function openChat(keep) {
   const i = $('chatIn'); i.value = old; i.onkeydown = e => { if (e.key === 'Enter') sendChat(); };
   $('pbody').scrollTop = 1e6; if (!keep) i.focus();
 }
-function sendChat() { const i = $('chatIn'); const v = i.value.trim(); if (!v) return; if (!online) addChat({ id: myId, name: me.name, text: v, m: mapId }); else send({ t: 'chat', text: v }); i.value = ''; }
+function sendChat() { const i = $('chatIn'); const v = i.value.trim(); if (!v) return;
+  if (v[0] === '/' && online && myRole) { const t = v.slice(1), k = t.indexOf(' '); gmSend(k < 0 ? t : t.slice(0, k), k < 0 ? '' : t.slice(k + 1)); i.value = ''; return; } if (!online) addChat({ id: myId, name: me.name, text: v, m: mapId }); else send({ t: 'chat', text: v }); i.value = ''; }
 // Einladungen
 const invQ = [];
 function invite(m) { invQ.push(m); if ($('modal').classList.contains('hidden')) nextInvite(); }

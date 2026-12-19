@@ -1145,6 +1145,7 @@ class Engine {
     if (now - p.lastChat < 1200 || typeof m.text !== 'string') return;
     const text = m.text.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 120);
     if (!text) return;
+    if (p.acc.mute && p.acc.mute > Date.now()) return this.tx(p, { t: 'toast', text: 'Du bist stummgeschaltet (noch ' + Math.ceil((p.acc.mute - Date.now()) / 60e3) + ' Min.).' });
     p.lastChat = now;
     this.ball({ t: 'chat', id: p.id, name: p.acc.name, text, m: p.map });
   }

@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Verwaltung – Chroniken von Neorinth</title>
+<style>
+  :root { --bg:#0d0b26; --win:#1b1850; --line:#8a86d6; --gold:#e8c25a; --txt:#eceaff; --dim:#a7a3d8; --red:#ff8a80; --ok:#9be59b; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--txt); font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif; }
+  header { padding:14px 16px; border-bottom:2px solid var(--line); background:linear-gradient(#25216a,#17144a); display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; }
+  h1 { margin:0; font-size:18px; color:var(--gold); letter-spacing:.04em; }
+  main { max-width:860px; margin:0 auto; padding:14px; display:grid; gap:14px; }
+  section { background:var(--win); border:2px solid var(--line); border-radius:6px; padding:12px 14px; box-shadow:inset 0 0 0 2px #0d0b26; }
+  h2 { margin:0 0 8px; font-size:13px; text-transform:uppercase; letter-spacing:.08em; color:var(--gold); font-weight:600; }
+  .row { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:6px 0; border-bottom:1px solid #2e2a73; flex-wrap:wrap; }
+  .row:last-child { border-bottom:0; }
+  .mini { color:var(--dim); font-size:12.5px; }
+  .addr { font-family:ui-monospace,Menlo,monospace; font-size:12px; color:var(--dim); word-break:break-all; }
+  button { background:#2c2880; color:var(--txt); border:1px solid var(--line); border-radius:4px; padding:6px 10px; font:inherit; font-size:13.5px; cursor:pointer; }
+  button:hover { background:#3a35a0; } button.warn { border-color:#c46; } button.gold { border-color:var(--gold); color:var(--gold); }
+  input, select { background:#0f0d33; color:var(--txt); border:1px solid var(--line); border-radius:4px; padding:7px 9px; font:inherit; font-size:14px; min-width:0; }
+  .form { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; } .form input { flex:1 1 180px; }
+  .btns { display:flex; gap:4px; flex-wrap:wrap; }
+  #msg { min-height:1.4em; } .err { color:var(--red); } .ok { color:var(--ok); }
+  .badge { display:inline-block; padding:1px 7px; border-radius:10px; font-size:11.5px; border:1px solid var(--line); color:var(--dim); margin-left:4px; }
+  .badge.owner { border-color:var(--gold); color:var(--gold); } .badge.admin { border-color:#d08cff; color:#e2b8ff; }
+  .center { text-align:center; padding:30px 14px; }
+  .hidden { display:none !important; }
+  table { width:100%; border-collapse:collapse; font-size:13px; } td { padding:4px 6px; border-bottom:1px solid #2e2a73; vertical-align:top; }
+</style>
+</head>
+<body>
+<header><h1>⚙ Verwaltung · Neorinth</h1><span id="who" class="mini"></span></header>
+<main>
+  <section id="login" class="center">
+    <p>Melde dich mit der Keplr-Wallet an, die Admin- oder Gamemaster-Rechte hat.</p>
+    <button class="gold" id="btnLogin">Mit Keplr anmelden</button>
+    <p id="loginMsg" class="mini"></p>
+  </section>
+  <div id="app" class="hidden" style="display:grid;gap:14px">
+    <p id="msg"></p>
+    <section><h2>Spieler online</h2><div id="online"></div>
+      <div class="form"><input id="say" maxlength="200" placeholder="Ansage an alle Spieler"><button id="btnSay">Senden</button></div></section>
+    <section class="adm"><h2>Rechte</h2><div id="roles"></div>
+      <div class="form"><input id="roleWho" placeholder="Heldenname oder cosmos1…"><select id="roleSel"><option value="gm">Gamemaster</option><option value="admin" class="own">Admin</option></select><button id="btnRole" class="gold">Recht vergeben</button></div>
+      <p class="mini">Gamemaster: reisen, Spieler herholen, heilen, stummschalten, trennen, Ansagen. Admin: zusätzlich Gegenstände geben, Wallets sperren, Gamemaster ernennen. Admins ernennt nur der Besitzer; der Besitzer steht in den Server-Einstellungen (ADMINS).</p></section>
+    <section class="adm"><h2>Gesperrte Wallets</h2><div id="bans"></div>
+      <div class="form"><input id="banWho" placeholder="Heldenname oder cosmos1…"><input id="banWhy" placeholder="Grund (optional)"><button id="btnBan" class="warn">Sperren</button></div></section>
+    <section class="adm"><h2>Gegenstand geben</h2>
+      <div class="form"><input id="giveWho" placeholder="Held (online)"><select id="giveItem"></select><input id="giveN" type="number" min="1" max="99" value="1" style="flex:0 0 70px"><button id="btnGive">Geben</button></div></section>
+    <section class="adm"><h2>Protokoll</h2><table id="audit"></table></section>
+  </div>
+</main>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const RN = { owner: 'Besitzer', admin: 'Admin', gm: 'Gamemaster' };
+let token = sessionStorage.getItem('neoAdm') || '', st = null;
+
+async function api(p, data) {
+  const r = await fetch('/api/admin/' + p, { method: data ? 'POST' : 'GET', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' }, body: data ? JSON.stringify(data) : undefined });
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 401) { token = ''; sessionStorage.removeItem('neoAdm'); showLogin(j.error); throw new Error(j.error); }
+  if (!r.ok) throw new Error(j.error || 'Fehler ' + r.status);
+  return j;
+}
+function showLogin(t) { $('app').classList.add('hidden'); $('login').classList.remove('hidden'); $('loginMsg').textContent = t || ''; $('who').textContent = ''; }
+async function login() {
+  const lm = $('loginMsg');
+  try {
+    let k = window.keplr; if (!k) { await new Promise(r => setTimeout(r, 1200)); k = window.keplr; }
+    if (!k) return lm.textContent = 'Keplr wurde nicht gefunden. Öffne diese Seite im Browser der Keplr-App oder mit der Keplr-Erweiterung.';
+    const cfg = await (await fetch('/api/config')).json();
+    lm.textContent = 'Bestätige die Anfrage in Keplr …';
+    await k.enable(cfg.chainId);
+    const addr = (await k.getKey(cfg.chainId)).bech32Address;
+    const { nonce } = await (await fetch('/api/nonce')).json();
+    const sg = await k.signArbitrary(cfg.chainId, addr, 'Neorinth Login ' + nonce);
+    const r = await fetch('/api/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ address: addr, nonce, pubKey: sg.pub_key.value, signature: sg.signature }) });
+    const j = await r.json(); if (!r.ok) throw new Error(j.error || 'Anmeldung fehlgeschlagen');
+    token = j.token; sessionStorage.setItem('neoAdm', token); lm.textContent = ''; load();
+  } catch (e) { lm.textContent = e.message || String(e); }
+}
+async function load() {
+  try { st = await api('state'); render(); }
+  catch (e) { if (token) { $('login').classList.remove('hidden'); $('loginMsg').textContent = e.message; } }
+}
+function flash(t, ok) { const m = $('msg'); m.className = ok ? 'ok' : 'err'; m.textContent = t; }
+async function run(cmd, args) {
+  try { const r = await api('do', { cmd, args }); flash(r.text, r.ok); st = r.state; render(); } catch (e) { flash(e.message, false); }
+}
+function render() {
+  $('login').classList.add('hidden'); $('app').classList.remove('hidden');
+  const role = st.me.role, adm = role === 'owner' || role === 'admin';
+  $('who').innerHTML = esc(st.me.names.join(', ') || 'ohne Held') + ' <span class="badge ' + role + '">' + RN[role] + '</span>';
+  document.querySelectorAll('.adm').forEach(e => e.classList.toggle('hidden', !adm));
+  document.querySelectorAll('.own').forEach(e => e.classList.toggle('hidden', role !== 'owner'));
+  $('online').innerHTML = st.online.map(o => `<div class="row"><span>${esc(o.name)}${o.role ? ` <span class="badge ${o.role}">${RN[o.role]}</span>` : ''}${o.guest ? ' <span class="badge">Gast</span>' : ''} <span class="mini">Lv ${o.lv} · ${esc(o.map)}${o.muted ? ' · stumm' : ''}</span></span>
+    <span class="btns"><button data-c="heilen" data-a="${esc(o.name)}">Heilen</button>${o.muted ? `<button data-c="laut" data-a="${esc(o.name)}">Laut</button>` : `<button data-c="stumm" data-a="${esc(o.name)} 10">Stumm 10 Min.</button><button data-c="stumm" data-a="${esc(o.name)} 1440">1 Tag</button>`}<button class="warn" data-c="kick" data-a="${esc(o.name)}">Trennen</button></span></div>`).join('') || '<p class="mini">Niemand online.</p>';
+  if (!adm) return;
+  $('roles').innerHTML = st.roles.map(r => `<div class="row"><span>${esc(r.names.join(', ') || 'ohne Held')} <span class="badge ${r.role}">${RN[r.role]}</span><br><span class="addr">${esc(r.addr)}</span></span>
+    <span>${r.role === 'owner' || r.addr === st.me.addr || (r.role === 'admin' && role !== 'owner') ? '' : `<button class="warn" data-c="rolle" data-a="${esc(r.addr)} keine">Entfernen</button>`}</span></div>`).join('') || '<p class="mini">Keine.</p>';
+  $('bans').innerHTML = st.bans.map(b => `<div class="row"><span>${esc(b.names.join(', ') || 'ohne Held')} <span class="mini">${new Date(b.at).toLocaleString('de-CH')}${b.why ? ' · ' + esc(b.why) : ''}</span><br><span class="addr">${esc(b.addr)}</span></span>
+    <button data-c="entsperren" data-a="${esc(b.addr)}">Entsperren</button></div>`).join('') || '<p class="mini">Keine.</p>';
+  const gi = $('giveItem'); if (!gi.options.length) gi.innerHTML = st.items.map(([k, n]) => `<option value="${esc(k)}">${esc(n)}</option>`).join('');
+  $('audit').innerHTML = st.audit.map(a => `<tr><td class="mini">${new Date(a.at).toLocaleString('de-CH', { dateStyle: 'short', timeStyle: 'short' })}</td><td>${esc(a.byName)}</td><td>/${esc(a.cmd)} ${esc(a.args)}</td><td class="${a.ok ? 'ok' : 'err'}">${a.ok ? '✓' : '✗'}</td></tr>`).join('') || '<tr><td class="mini">Noch leer.</td></tr>';
+}
+document.addEventListener('click', e => { const b = e.target.closest('button[data-c]'); if (b) run(b.dataset.c, b.dataset.a); });
+$('btnLogin').onclick = login;
+$('btnSay').onclick = () => { const t = $('say').value.trim(); if (t) { run('ansage', t); $('say').value = ''; } };
+$('btnRole').onclick = () => { const w = $('roleWho').value.trim(); if (w) { run('rolle', w + ' ' + $('roleSel').value); $('roleWho').value = ''; } };
+$('btnBan').onclick = () => { const w = $('banWho').value.trim(); if (w && confirm('Wallet von »' + w + '« sperren?')) { run('sperren', (w + ' ' + $('banWhy').value.trim()).trim()); $('banWho').value = $('banWhy').value = ''; } };
+$('btnGive').onclick = () => { const w = $('giveWho').value.trim(); if (w) run('geben', w + ' ' + $('giveItem').value + ' ' + ($('giveN').value || 1)); };
+if (token) load(); else showLogin();
+setInterval(() => { if (token && st && !document.hidden) load(); }, 15000);
+</script>
+</body>
+</html>
