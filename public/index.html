@@ -883,7 +883,7 @@ function createForm(kind, err) {
 
 // ===================== Welt// ===================== Welt =====================
 function startWorld() {
-  if (!hintShown) { hintShown = true; setTimeout(() => toast(FINE ? 'Klicke auf ein Feld, um dorthin zu laufen, oder nutze Pfeiltasten bzw. W/A/S/D. M = Weltkarte, Esc = Menü, C = Chat.' : 'Tippe auf ein Feld, um dorthin zu laufen, oder ziehe mit dem Finger wie mit einem Joystick.'), 2300); }
+  if (!hintShown && (!online || me.guest || !me.tut)) { hintShown = true; if (online && !me.guest) { me.tut = 1; send({ t: 'tut' }); } setTimeout(() => toast(FINE ? 'Klicke auf ein Feld, um dorthin zu laufen, oder nutze Pfeiltasten bzw. W/A/S/D. M = Weltkarte, Esc = Menü, C = Chat.' : 'Tippe auf ein Feld, um dorthin zu laufen, oder ziehe mit dem Finger wie mit einem Joystick.'), 2300); }
   mode = 'world'; $('title').classList.add('hidden');
   ['hud', 'pad', 'acts'].forEach(i => $(i).classList.remove('hidden'));
   hud();
@@ -891,6 +891,7 @@ function startWorld() {
 }
 function enterMap(m, X, Y, d, b, players) {
   route = []; held = null; joy = null;
+  if (S.REGION(m) !== S.REGION(mapId) || !chatRg) zoneChat(S.REGION(m));
   mapId = m; px = X; py = Y; pd = d; blk = b; tw = null; others.clear();
   for (const p of players || []) others.set(p.id, { ...p, rx: p.x, ry: p.y, mv: 0 });
   closeAllUi();
@@ -1705,7 +1706,14 @@ function openMyRoom() {
   if (D.here) $('mrq').addEventListener('input', e => { mrQ = e.target.value; $('mrnear').innerHTML = mrNear(); });
 }
 // Chat
+// Offener Chat nach Zonen: beim Wechsel in eine andere Zone verschwinden die alten Nachrichten
+let chatRg = '';
+function zoneChat(rg) {
+  const changed = chatRg && chatRg !== rg; chatRg = rg;
+  if (changed) { const had = chatLog.length; chatLog.length = 0; $('chatfeed').innerHTML = ''; bubbles.clear(); if (had) toast('Offener Chat jetzt: ' + (S.REGION_NAME[rg] || rg)); }
+}
 function addChat(m) {
+  if (m.rg && chatRg && m.rg !== chatRg) return;
   chatLog.push(m); if (chatLog.length > 60) chatLog.shift();
   if (m.m === mapId) bubbles.set(m.id, { text: m.text, t: performance.now() });
   const feed = $('chatfeed'); const d = document.createElement('div');
@@ -1733,13 +1741,13 @@ function openChat(keep) {
   if (mode !== 'world') return;
   const old = $('chatIn') ? $('chatIn').value : '';
   if (chatTab) { const t = pmThread(chatTab); t.unread = 0; pmUnread(); }
-  const tabs = `<div class="row gmb" style="justify-content:flex-start!important;flex-wrap:wrap"><button data-a="ctab" data-v="" class="${chatTab ? '' : 'sel'}">Alle</button>` +
+  const tabs = `<div class="row gmb" style="justify-content:flex-start!important;flex-wrap:wrap"><button data-a="ctab" data-v="" class="${chatTab ? '' : 'sel'}">${esc(S.REGION_NAME[chatRg] || 'Alle')}</button>` +
     [...PM.entries()].map(([n, t]) => `<button data-a="ctab" data-v="${esc(n)}" class="${chatTab === n ? 'sel' : ''}">✉ ${esc(n)}${t.unread ? ' (' + t.unread + ')' : ''}</button>`).join('') + '</div>';
   let log;
   if (!chatTab) log = chatLog.map(m => `<p><b style="color:var(--gold);font-weight:normal">${esc(m.name)}:</b> ${esc(m.text)}</p>`).join('') || '<p class="mini">Noch keine Nachrichten.</p>';
   else log = pmThread(chatTab).msgs.map(m => m.sys ? `<p class="mini" style="color:#ff9a8a">${esc(m.text)}</p>` : `<p><b style="color:${m.mine ? 'var(--gold)' : '#f2a7ff'};font-weight:normal">${esc(m.n)}:</b> ${esc(m.text)}</p>`).join('') || `<p class="mini">Privates Gespräch mit ${esc(chatTab)}. Nur ihr beide seht diese Nachrichten.</p>`;
   const hint = chatTab ? '' : '<p class="mini">Privat schreiben: über Freunde oder »Spieler in der Nähe«, oder <b>/w Name Text</b>.</p>';
-  panel(chatTab ? 'Privat · ' + chatTab : 'Chat · Alle Spieler', tabs + log + hint + `<input id="chatIn" maxlength="${chatTab ? 200 : 120}" autocomplete="off" placeholder="${chatTab ? 'Nachricht an ' + esc(chatTab) : 'Nachricht an alle'}">`,
+  panel(chatTab ? 'Privat · ' + chatTab : 'Chat · ' + (S.REGION_NAME[chatRg] || 'Alle'), tabs + log + hint + `<input id="chatIn" maxlength="${chatTab ? 200 : 120}" autocomplete="off" placeholder="${chatTab ? 'Nachricht an ' + esc(chatTab) : 'Nachricht an alle in ' + esc(S.REGION_NAME[chatRg] || 'der Nähe')}">`,
     [['Senden', sendChat]].concat(chatTab ? [['Gespräch schliessen', () => { PM.delete(chatTab); chatTab = ''; pmUnread(); openChat(); }]] : []).concat([['Schließen', closePanel]]), 'chat');
   const i = $('chatIn'); i.value = old; i.onkeydown = e => { if (e.key === 'Enter') sendChat(); };
   $('pbody').scrollTop = 1e6; if (!keep) i.focus();

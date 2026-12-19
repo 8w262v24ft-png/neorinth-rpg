@@ -52,6 +52,7 @@ if (E.DATABASE_URL) {
   console.log('Kein DATABASE_URL gesetzt: Spielstände liegen in ' + FILE);
 }
 db.day = db.day || { d: '', n: 0 }; db.heroes = db.heroes || {}; db.wallets = db.wallets || {};
+if (!db.tutMig) { for (const h of Object.values(db.heroes)) h.tut = 1; db.tutMig = 1; }   // bestehende Helden kennen die Steuerung schon (19.12.2026)
 const MAX_HEROES = 6;
 // Umstellung: früher ein Held pro Wallet (db.acc) – jetzt bis zu 6 Helden pro Wallet
 for (const [addr, a] of Object.entries(db.acc || {})) {

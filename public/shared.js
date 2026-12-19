@@ -414,7 +414,7 @@ class Engine {
   me(p) {
     const a = p.acc, s = S.stats(a);
     return { name: a.name, cls: a.cls, sex: a.sex, hair: a.hair, spells: Object.keys(S.SPELLS).filter(k => S.knows(a, k)), lv: a.lv, xp: a.xp, need: S.xpNeed(a.lv), hp: a.hp, mp: a.mp, ip: a.ip || 0, ...s,
-      gold: a.gold, inv: a.inv, wpn: a.wpn, arm: a.arm, flags: a.flags, pvp: a.pvp, guest: !!a.guest, seen: a.seen || [], fog: a.fog || '', fogr: a.fogr || {}, places: a.places || [], mail: (a.mail || []).filter(l => !l.read).length, frIn: (a.freqIn || []).length, inn: a.inn ? (a.inn.slept ? 2 : 1) : 0 };
+      gold: a.gold, inv: a.inv, wpn: a.wpn, arm: a.arm, flags: a.flags, pvp: a.pvp, guest: !!a.guest, seen: a.seen || [], fog: a.fog || '', fogr: a.fogr || {}, places: a.places || [], mail: (a.mail || []).filter(l => !l.read).length, frIn: (a.freqIn || []).length, tut: a.tut ? 1 : 0, inn: a.inn ? (a.inn.slept ? 2 : 1) : 0 };
   }
   others(p) { const r = []; for (const q of this.P.values()) if (q.in && q.map === p.map && q.id !== p.id) r.push(this.pub(q)); return r; }
   pbusy(p) { this.bmap(p.map, { t: 'pb', id: p.id, busy: this.busy(p) }, p.id); }
@@ -1149,7 +1149,8 @@ class Engine {
   onlineOf(name) { for (const q of this.P.values()) if (q.in && q.acc.name === name) return q; return null; }
   frArr(a, k) { if (!Array.isArray(a[k])) a[k] = []; return a[k]; }
   frList(p) {
-    const a = p.acc, fr = this.frArr(a, 'friends').map(n => { const q = this.onlineOf(n), o = this.accOf(n); return { n, on: !!q, map: q ? S.mapName(q.map) : '', lv: o ? o.lv : 0, cls: o ? S.clsName(o.cls, o.sex) : '' }; })
+    const a = p.acc, fr = this.frArr(a, 'friends').map(n => { const q = this.onlineOf(n), o = this.accOf(n); const where = q ? (() => { const pl = S.mapName(q.map), zn = S.REGION_NAME[S.REGION(q.map)]; return pl === zn ? zn : pl + ' · ' + zn; })() : '';
+      return { n, on: !!q, map: where, lv: o ? o.lv : 0, cls: o ? S.clsName(o.cls, o.sex) : '' }; })
       .sort((x, y) => (y.on - x.on) || x.n.localeCompare(y.n));
     this.tx(p, { t: 'friends', list: fr, inc: this.frArr(a, 'freqIn').slice(), out: this.frArr(a, 'freqOut').slice(), block: this.frArr(a, 'block').slice() });
   }
@@ -1160,6 +1161,7 @@ class Engine {
       if (q.ui === 'friends') this.frList(q);
     }
   }
+  on_tut(p) { if (!p.acc.guest && !p.acc.tut) { p.acc.tut = 1; this.dirty(p); } }   // Steuerungs-Hinweis gesehen
   on_friends(p) { if (p.acc.guest) return this.tx(p, { t: 'friends', guest: 1, list: [], inc: [], out: [] }); p.ui = 'friends'; this.frList(p); }
   on_fr_add(p, m) {
     const a = p.acc, say = text => this.tx(p, { t: 'frinfo', text });
@@ -1223,7 +1225,8 @@ class Engine {
     if (!text) return;
     if (p.acc.mute && p.acc.mute > Date.now()) return this.tx(p, { t: 'toast', text: 'Du bist stummgeschaltet (noch ' + Math.ceil((p.acc.mute - Date.now()) / 60e3) + ' Min.).' });
     p.lastChat = now;
-    this.ball({ t: 'chat', id: p.id, name: p.acc.name, text, m: p.map });
+    const rg = S.REGION(p.map), msg = { t: 'chat', id: p.id, name: p.acc.name, text, m: p.map, rg };   // offener Chat gilt nur in der eigenen Zone
+    for (const q of this.P.values()) if (q.in && S.REGION(q.map) === rg) q.send(msg);
   }
   on_rank(p) {
     const all = (this.o.accounts ? this.o.accounts() : [p.acc]).filter(a => a && !a.guest && a.name);
